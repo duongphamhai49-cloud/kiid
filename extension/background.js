@@ -3,7 +3,7 @@
 const DEFAULT_WS_URL = 'ws://127.0.0.1:5066/ws';
 const KEEPALIVE_ALARM = 'kiid_ws_keepalive';
 const EXPECTED_BRIDGE_VERSION = '20261206_v13';
-const EXPECTED_LMS_BRIDGE_VERSION = '20261218_kiid_v9';
+const EXPECTED_LMS_BRIDGE_VERSION = '20261218_kiid_v10';
 
 let wsUrl = DEFAULT_WS_URL;
 let discordWebhookUrl = '';
@@ -481,7 +481,7 @@ async function performLmsApplyClassification(chromeTabId, payload, extTabId = ''
 
         if (statusCode !== 'rejected') {
             const needKct = !!(kctIid && kctIid !== 'NONE');
-            const needCtv = !!(ctvNote && ctvNote !== 'KHÔNG' && /^CTV\s+chuyển/i.test(ctvNote));
+            const needCtv = !!(ctvNote && !/^(KHÔNG|KHONG|NONE|N\/A)$/i.test(ctvNote) && /^CTV\s+/i.test(ctvNote));
 
             if (needCtv || needKct) {
                 const stepLabel = needCtv && needKct

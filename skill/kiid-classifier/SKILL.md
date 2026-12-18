@@ -21,7 +21,7 @@ Chỉ đọc phần đúng khối lớp được chỉ định trong prompt:
 ## 2. Năm (5) dạng câu hỏi hợp lệ trên hệ thống LMS
 Hệ thống chỉ hỗ trợ **5 dạng** sau (tuyệt đối không tự tạo dạng khác):
 1. `Trắc nghiệm lựa chọn` — Chọn 1 hoặc nhiều đáp án A, B, C, D.
-2. `Điền đáp án` — Điền số / kết quả ngắn gọn (1 hoặc ít ô điền số độc lập hợp lệ).
+2. `Điền đáp án` — Điền số / **số thập phân** / **hằng số biến số hóa** (hỗ trợ 1–2 ô điền độc lập hợp lệ; vẫn áp dụng bình thường nếu kết quả số chứa $\pi$, căn thức, phân số hoặc hằng số vô tỉ vì có thể làm tròn sang số thập phân; cũng áp dụng bình thường khi kết quả có tham số chữ đi kèm hằng số như $2R \rightarrow$ điền hằng số `__2__R` hoặc *"có dạng $aR$, tìm $a$"*).
 3. `Điền từ có gợi ý` — Điền từ/cụm từ có sẵn gợi ý vào chỗ trống.
 4. `Đúng sai` — Câu hỏi Đúng/Sai dạng bảng nhiều mệnh đề / nhiều ý nhận định; **bắt buộc tất cả các khẳng định đi kèm phải gắn với cùng một đề bài dẫn / cùng một ngữ cảnh chung** (không ghép các ý rời rạc, độc lập vào 1 bảng Đúng/Sai).
 5. `Ghép nối` — Nối các mục từ cột trái sang cột phải (rất phù hợp khi ghép 3–4 đối tượng/biểu thức với 3–4 giá trị tương ứng, ví dụ: ghép tên 4 góc của tứ giác với số đo tương ứng, hoặc ghép 3–4 bài rút gọn đa thức / tính giá trị biểu thức rời rạc với kết quả rút gọn của từng đa thức).
@@ -39,7 +39,7 @@ Chọn khi và **chỉ khi** thỏa mãn đồng thời cả 3 điều kiện:
 ### 2) `Loại`
 Chọn khi câu hỏi thuộc một trong các trường hợp:
 - **Vượt chương trình**: Sử dụng kiến thức lớp trên, Sách Chuyên đề học tập, hoặc kiến thức ngoài SGK KNTT của khối lớp đang xét (ví dụ: ở lớp 7 dùng Pythagore/Thalès/hằng đẳng thức; ở lớp 8 dùng lượng giác/đường tròn lớp 9; ở lớp 9 dùng đạo hàm/tổ hợp/hình không gian THPT...).
-- **Không thể chuyển đổi phù hợp**: Đề bài quá mơ hồ, thiếu dữ kiện, yêu cầu vẽ hình tự do không lượng hóa được; hoặc **bài toán chỉ có MỘT ý chứng minh đơn giản** (nếu không phù hợp chuyển thành trắc nghiệm dạng *"Khẳng định nào sau đây đúng/sai?"* thì mạnh dạn chọn `Loại`).
+- **Không thể chuyển đổi phù hợp**: Đề bài quá mơ hồ, thiếu dữ kiện, yêu cầu vẽ hình tự do không lượng hóa được; hoặc **bài toán chỉ có MỘT ý chứng minh đơn giản** (ưu tiên chọn `Loại`; chỉ chuyển sang `Trắc nghiệm lựa chọn` khi thật sự cần giữ lại vì rất hạn chế chuyển sang trắc nghiệm).
 - Khi chọn `Loại`: bắt buộc ghi rõ `LY_DO_LOAI` ngắn gọn, súc tích; đặt `KCT_IID: NONE`, `KCT_IID_BACKUP: NONE`, `KCT_TEN: NONE`, `CHUYEN_DANG: KHÔNG`, `GHI_CHU_CTV: KHÔNG`.
 
 ### 3) `Mới khởi tạo`
@@ -51,22 +51,32 @@ Chọn cho tất cả các câu hỏi **hợp lệ trong chương trình** còn 
 
 Chỉ áp dụng khi `TRANG_THAI` là `Mới khởi tạo`. Kiểm tra xem dạng hiện tại của câu hỏi có phù hợp và đúng quy định hệ thống hay không:
 
-- **Các trường hợp điển hình cần chuyển dạng:**
-  - Câu hỏi điền từ/điền đáp án nhưng có quá nhiều ô trống liệt kê tương ứng 1-1 (ví dụ: tính số đo 4 góc A, B, C, D của tứ giác ABCD đang để 4 chỗ trống điền từ -> vi phạm quy định) $\rightarrow$ chuyển sang **`Ghép nối`**.
-  - Bài toán tự luận có nhiều ý chứng minh / nhiều câu hỏi nhỏ a, b, c **xoay quanh cùng một đề bài dẫn / cùng một ngữ cảnh chung** $\rightarrow$ chuyển sang **`Đúng sai`** (dạng bảng với các mệnh đề tương ứng từng ý) hoặc **`Điền đáp án`** / **`Trắc nghiệm lựa chọn`** tùy cấu trúc.
+- **Nguyên tắc ưu tiên khi chuyển dạng (BẮT BUỘC):**
+  - **Ưu tiên hàng đầu là `Đúng sai`** (vì các khẳng định đã có sẵn từ đề bài, CTV không phải nghĩ thêm phương án nhiễu), tiếp theo là **`Ghép nối`** (cho 3–4 ý rời rạc không cùng ngữ cảnh chung hoặc ghép 1-1 như 4 góc tứ giác) hoặc giữ nguyên **`Điền đáp án`**.
+  - **RẤT HẠN CHẾ chuyển sang `Trắc nghiệm lựa chọn`** vì CTV phải tự nghĩ thêm các phương án nhiễu. Chỉ dùng `Trắc nghiệm lựa chọn` ở trường hợp bất khả kháng thật sự không thể dùng `Điền đáp án`, `Đúng sai` hay `Ghép nối`.
+
+- **Các trường hợp điển hình cần chuyển dạng hoặc ghi chú thiết kế lại:**
+  - **Đề hỏi 2 yêu cầu nhưng hiện chỉ có 1 vị trí điền** (ví dụ: *"Thể tích và diện tích xung quanh của hình trụ là `____`"*) $\rightarrow$ **giữ nguyên dạng hiện tại** (`CHUYEN_DANG: KHÔNG`), nhưng **bắt buộc ghi chú cho CTV tách thành 2 ô điền**:
+    `GHI_CHU_CTV: CTV thiết kế câu hỏi có 2 vị trí điền`
+  - **Đề hỏi từ 3 yêu cầu trở lên trên cùng một ngữ cảnh/đề bài dẫn chung** (hoặc bài tự luận có nhiều ý chứng minh / nhiều câu hỏi nhỏ a, b, c cùng giả thiết chung) $\rightarrow$ chuyển sang **`Đúng sai`** (dạng bảng với các mệnh đề tương ứng từng ý: `CHUYEN_DANG: Đúng sai`, `GHI_CHU_CTV: CTV chuyển câu hỏi sang dạng Đúng sai`).
+  - Câu hỏi điền từ/điền đáp án nhưng có 3–4 ô trống liệt kê tương ứng 1-1 (ví dụ: tính số đo 4 góc A, B, C, D của tứ giác ABCD đang để 4 chỗ trống điền từ -> vi phạm quy định) $\rightarrow$ chuyển sang **`Ghép nối`**.
   - **Quy tắc phân biệt `Đúng sai` và `Ghép nối` (BẮT BUỘC kiểm tra ngữ cảnh chung):**
     - Chỉ đề xuất **`Đúng sai`** khi phần đề bài đưa ra một ngữ cảnh/giả thiết chung (cùng 1 hình vẽ, 1 giả thiết hình học, 1 bài toán thực tế, hoặc 1 biểu thức/dữ liệu chung) và mọi khẳng định đều bám theo đúng đề bài đó.
-    - **Cảnh giác bẫy đề nhiều ý rời rạc:** Đôi khi đề gốc trông có vẻ phù hợp làm Đúng/Sai nhưng thực chất các khẳng định/ý hỏi lại **rời rạc nhau, không có ngữ cảnh chung, không gắn cùng một giả thiết** (ví dụ: rút gọn nhiều đa thức độc lập nhau, tính giá trị nhiều biểu thức riêng lẻ) $\rightarrow$ **KHÔNG** chuyển sang `Đúng sai`, mà chuyển sang **`Ghép nối`** (cột trái là các đa thức/biểu thức cần rút gọn, cột phải là các kết quả tương ứng) — hoặc `Trắc nghiệm lựa chọn` nếu không phù hợp ghép nối.
-  - **Bài toán chỉ có 1 ý chứng minh đơn giản** (nếu giữ lại để biên tập thay vì `Loại`) $\rightarrow$ chuyển sang **`Trắc nghiệm lựa chọn`** theo kiểu *"Khẳng định nào sau đây đúng/sai?"*, với `GHI_CHU_CTV` **chính xác nguyên văn**:
+    - **Cảnh giác bẫy đề nhiều ý rời rạc:** Đôi khi đề gốc trông có vẻ phù hợp làm Đúng/Sai nhưng thực chất các khẳng định/ý hỏi lại **rời rạc nhau, không có ngữ cảnh chung, không gắn cùng một giả thiết** (ví dụ: rút gọn nhiều đa thức độc lập nhau, tính giá trị nhiều biểu thức riêng lẻ) $\rightarrow$ **KHÔNG** chuyển sang `Đúng sai`, mà chuyển sang **`Ghép nối`** (cột trái là các đa thức/biểu thức cần rút gọn, cột phải là các kết quả tương ứng) — hoặc giữ dạng khác phù hợp nếu không ghép nối được.
+  - **Bài toán chỉ có 1 ý chứng minh đơn giản:** ưu tiên **`Loại`**; chỉ trong trường hợp thật sự cần giữ lại để biên tập mới chuyển sang **`Trắc nghiệm lựa chọn`** theo kiểu *"Khẳng định nào sau đây đúng/sai?"*, với `GHI_CHU_CTV` **chính xác nguyên văn**:
     `CTV chuyển câu hỏi sang dạng Trắc nghiệm lựa chọn (Khẳng định nào sau đây đúng/sai?)`
-  - Câu hỏi điền số nhưng kết quả là biểu thức phức tạp khó nhập chuẩn $\rightarrow$ chuyển sang **`Trắc nghiệm lựa chọn`**.
+  - **Giữ nguyên `Điền đáp án` đối với kết quả chứa $\pi$, căn thức, hằng số HOẶC tham số chữ (KHÔNG chuyển sang trắc nghiệm):**
+    - KHÔNG đề xuất chuyển sang `Trắc nghiệm lựa chọn` khi đáp án chính xác chứa $\pi$, $\sqrt{2}, \sqrt{3}$, phân số hay hằng số vô tỉ — vì dạng `Điền đáp án` vẫn điền được **số thập phân (làm tròn)**.
+    - KHÔNG đề xuất chuyển sang `Trắc nghiệm lựa chọn` khi đáp án có dạng hằng số gắn với tham số (ví dụ: $2R$, $3a$, $5\pi R$) — vì vẫn giữ `Điền đáp án` được bằng cách biến số hóa giá trị hằng số (ví dụ để ô điền `__2__R`, hoặc yêu cầu *"có dạng $aR$, giá trị của $a$ là `__2__`"*). Do đó giữ nguyên `CHUYEN_DANG: KHÔNG`, `GHI_CHU_CTV: KHÔNG`.
+    - Chỉ bất đắc dĩ chuyển sang **`Trắc nghiệm lựa chọn`** khi đáp án là tập nghiệm/biểu thức phức tạp hoàn toàn không thể biến số hóa thành 1–2 giá trị số để điền.
 
 - **Định dạng bắt buộc của `GHI_CHU_CTV`:**
-  - Nếu **cần chuyển dạng**, đặt `CHUYEN_DANG` đúng bằng 1 trong 5 tên chuẩn: `Đúng sai`, `Trắc nghiệm lựa chọn`, `Điền đáp án`, `Điền từ có gợi ý`, `Ghép nối`.
+  - Nếu **cần chuyển dạng**, đặt `CHUYEN_DANG` đúng bằng 1 trong 5 tên chuẩn: `Đúng sai`, `Ghép nối`, `Điền đáp án`, `Điền từ có gợi ý`, `Trắc nghiệm lựa chọn` (rất hạn chế).
   - Và đặt `GHI_CHU_CTV` **chính xác** theo mẫu:
-    - Thông thường: `CTV chuyển câu hỏi sang dạng <Tên dạng chuẩn>` (ví dụ: `CTV chuyển câu hỏi sang dạng Ghép nối`, `CTV chuyển câu hỏi sang dạng Đúng sai`).
-    - Riêng trường hợp chuyển 1 ý chứng minh sang trắc nghiệm khẳng định đúng/sai: `CTV chuyển câu hỏi sang dạng Trắc nghiệm lựa chọn (Khẳng định nào sau đây đúng/sai?)`
-  - Nếu **không cần chuyển dạng**, đặt `CHUYEN_DANG: KHÔNG` và `GHI_CHU_CTV: KHÔNG`.
+    - Chuyển dạng thông thường: `CTV chuyển câu hỏi sang dạng <Tên dạng chuẩn>` (ví dụ: `CTV chuyển câu hỏi sang dạng Đúng sai`, `CTV chuyển câu hỏi sang dạng Ghép nối`).
+    - Câu hỏi có 2 yêu cầu nhưng chỉ có 1 vị trí điền (giữ nguyên dạng, đặt `CHUYEN_DANG: KHÔNG`): `CTV thiết kế câu hỏi có 2 vị trí điền`
+    - Trường hợp bất khả kháng chuyển 1 ý chứng minh sang trắc nghiệm khẳng định đúng/sai: `CTV chuyển câu hỏi sang dạng Trắc nghiệm lựa chọn (Khẳng định nào sau đây đúng/sai?)`
+  - Nếu **không cần chuyển dạng và không cần chỉnh số vị trí điền**, đặt `CHUYEN_DANG: KHÔNG` và `GHI_CHU_CTV: KHÔNG`.
 
 ---
 
@@ -99,8 +109,8 @@ DANG_HIEN_TAI: <Trắc nghiệm lựa chọn | Điền đáp án | Điền từ 
 KCT_IID: <DUY NHẤT 1 mã 8 chữ số đầu 3 trong TSV hoặc NONE>
 KCT_IID_BACKUP: NONE
 KCT_TEN: <Noi_dung_KCT chính xác trong TSV khớp với KCT_IID hoặc NONE>
-CHUYEN_DANG: <Đúng sai | Trắc nghiệm lựa chọn | Điền đáp án | Điền từ có gợi ý | Ghép nối | KHÔNG>
-GHI_CHU_CTV: <CTV chuyển câu hỏi sang dạng ... hoặc KHÔNG>
+CHUYEN_DANG: <Đúng sai | Ghép nối | Điền đáp án | Điền từ có gợi ý | Trắc nghiệm lựa chọn | KHÔNG>
+GHI_CHU_CTV: <CTV chuyển câu hỏi sang dạng ... | CTV thiết kế câu hỏi có 2 vị trí điền | KHÔNG>
 LY_DO_LOAI: <Lý do ngắn gọn nếu TRANG_THAI là Loại, ngược lại NONE>
 MO_TA_NGAN: <1-2 câu giải thích ngắn gọn căn cứ giải ngầm, phạm vi kho & lý do chọn đúng 1 KCT này>
 ```

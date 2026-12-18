@@ -1311,12 +1311,34 @@ class KiIDHandler(BaseHTTPRequestHandler):
                 self._write_json({"ok": False, "error": str(e)}, status_code=500)
             return
 
+        if path == "/api/batch_round2_start":
+            try:
+                data = self._read_json()
+                count = int(data.get("count", 0) or 0)
+                skip_discord = bool(data.get("skip_discord", False))
+                log(f"🔄 Bắt đầu Đợt 2 (ReEdit): {count} câu lỗi...", "WARN")
+                if not skip_discord:
+                    discord_msg = (
+                        "**== 🔄 BAT DAU DOT 2 (REEDIT) KIID ==**\n"
+                        "```\n"
+                        f"So luong  : {count} cau loi\n"
+                        f"Thoi gian : {time.strftime('%d/%m/%Y %H:%M:%S')}\n"
+                        "```"
+                    )
+                    send_discord(discord_msg)
+                self._write_json({"ok": True})
+            except Exception as e:
+                self._write_json({"ok": False, "error": str(e)}, status_code=500)
+            return
+
         if path == "/api/history/finalize":
             try:
                 data = self._read_json()
                 reason = str(data.get("reason") or "completed")
                 unfinished_ids = data.get("unfinished_ids") or []
                 skip_discord = bool(data.get("skip_discord", False))
+                round2_retried = int(data.get("round2_retried", 0) or 0)
+                round2_rescued = int(data.get("round2_rescued", 0) or 0)
                 sess = finalize_history(reason=reason, unfinished_ids=unfinished_ids)
                 email_sent = False
                 if sess:
@@ -1349,6 +1371,11 @@ class KiIDHandler(BaseHTTPRequestHandler):
 
                     failed_list_str = "\n".join(fin_unfinished) if fin_unfinished else "Khong co cau nao chua thanh cong."
                     if not skip_discord:
+                        r2_discord_line = (
+                            f"Dot 2 (ReEdit): Cuu {round2_rescued}/{round2_retried} cau\n"
+                            if round2_retried > 0
+                            else ""
+                        )
                         discord_msg = (
                             f"**== {status_text} ==**\n"
                             "```\n"
@@ -1358,6 +1385,7 @@ class KiIDHandler(BaseHTTPRequestHandler):
                             f"KHONG BI LOAI : {khong_bi_loai} (Moi KT: {moi_kt}, Da BT: {da_bt})\n"
                             f"Ghi chu CTV   : {ctv_cnt}\n"
                             f"Chua thanh cong: {len(fin_unfinished)}\n"
+                            f"{r2_discord_line}"
                             f"Thoi gian     : {dur_str}\n"
                             f"Hoan thanh    : {now_hms}\n"
                             "```\n"
@@ -1366,6 +1394,11 @@ class KiIDHandler(BaseHTTPRequestHandler):
                         )
                         send_discord(discord_msg)
 
+                    r2_mail_line = (
+                        f"🔄 Đợt 2 (ReEdit): Cứu thành công {round2_rescued}/{round2_retried} câu\n"
+                        if round2_retried > 0
+                        else ""
+                    )
                     body = (
                         body_head
                         + f"📁 Kho/File: {file_label}\n"
@@ -1374,6 +1407,7 @@ class KiIDHandler(BaseHTTPRequestHandler):
                         + f"✅ KHÔNG BỊ LOẠI: {khong_bi_loai} (Mới khởi tạo: {moi_kt} | Đã biên tập: {da_bt})\n"
                         + f"📝 Có ghi chú CTV: {ctv_cnt}\n"
                         + f"⚠️ Chưa thành công / Lỗi: {len(fin_unfinished)}\n"
+                        + r2_mail_line
                         + f"⏱️ Tổng thời gian: {dur_str}\n"
                         + f"⏰ Thời điểm: {now_hms}\n"
                         + f"\n📄 File history: {current_history_txt}\n"

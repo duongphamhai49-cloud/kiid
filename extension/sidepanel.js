@@ -8,6 +8,7 @@
     const STORAGE_THEME = 'kiid_theme_v1';
     const STORAGE_MODE = 'kiid_run_mode_v1';
     const STORAGE_FLOW_HL = 'kiid_flow_highlight_v1';
+    const STORAGE_AUTO_RETRY = 'kiid_auto_retry_v1';
 
     let currentGrade = parseInt(localStorage.getItem(STORAGE_GRADE) || '8', 10);
     if (![7, 8, 9].includes(currentGrade)) currentGrade = 8;
@@ -189,6 +190,7 @@
 
         const workerTabs = gemTabs.slice(0, Math.min(geminiTabCount, gemTabs.length));
         const mode = el('runModeSelect').value || 'dry_run';
+        const autoRetry = !!(el('autoRetryChk') && el('autoRetryChk').checked);
         const basePrompt = el('promptInput').value.trim() || buildDefaultPrompt(currentGrade);
         const customFilename = (el('historyNameInput').value || '').trim();
         const promptTemplate = (customFilename && !/tên kho câu hỏi/i.test(basePrompt))
@@ -200,11 +202,15 @@
         el('startBtn').disabled = true;
         el('stopBtn').disabled = false;
         el('collectIdsBtn').disabled = true;
+        if (el('autoRetryChk')) el('autoRetryChk').disabled = true;
         sendExtMessage({ type: 'set_keep_awake', active: true }).catch(() => {});
 
-        let errCount = 0;
         const completedOkIds = new Set();
         const failedIds = new Set();
+        const round2Queue = [];
+        const pendingFailures = new Map();
+        let round2Retried = 0;
+        let round2Rescued = 0;
         let networkLossTriggered = false;
         let emergencyAlertSent = false;
 
@@ -294,22 +300,37 @@
                         appendLog(`[${stt}/${ids.length}] Đã chụp ${qid}`, '');
                     } catch (err) {
                         if (!navigator.onLine) triggerEmergencyNetworkLoss();
-                        errCount++;
                         failedIds.add(qid);
                         const capEndStr = new Date().toLocaleTimeString('vi-VN');
-                        const sm = await apiPost('/api/history/append', {
-                            stt,
-                            id: qid,
-                            parsed: { status: 'Lỗi', statusCode: '' },
-                            apply_ok: false,
-                            apply_message: `Lỗi chụp LMS: ${err.message}`,
-                            start_time: capStartStr,
-                            end_time: capEndStr,
-                            duration: '0 giây',
-                            slot_label: 'LMS'
-                        }).catch(() => null);
-                        if (sm && sm.summary) updateStatsUI(sm.summary, errCount);
-                        appendLog(`[${stt}/${ids.length}] Lỗi chụp ${qid}: ${err.message}`, 'log-err');
+                        const errMsg = `Lỗi chụp LMS: ${err.message}`;
+                        if (autoRetry && !stopRequested && !networkLossTriggered) {
+                            round2Queue.push({ stt, id: qid, image: null });
+                            pendingFailures.set(qid, {
+                                stt,
+                                id: qid,
+                                apply_message: errMsg,
+                                start_time: capStartStr,
+                                end_time: capEndStr,
+                                duration: '0 giây',
+                                slot_label: 'LMS'
+                            });
+                            el('stErr').textContent = String(failedIds.size);
+                            appendLog(`[${stt}/${ids.length}] ⚠️ Lỗi chụp ${qid} (Đợt 1): ${err.message} → Đưa vào Đợt 2.`, 'log-warn');
+                        } else {
+                            const sm = await apiPost('/api/history/append', {
+                                stt,
+                                id: qid,
+                                parsed: { status: 'Lỗi', statusCode: '' },
+                                apply_ok: false,
+                                apply_message: errMsg,
+                                start_time: capStartStr,
+                                end_time: capEndStr,
+                                duration: '0 giây',
+                                slot_label: 'LMS'
+                            }).catch(() => null);
+                            if (sm && sm.summary) updateStatsUI(sm.summary, failedIds.size);
+                            appendLog(`[${stt}/${ids.length}] Lỗi chụp ${qid}: ${err.message}`, 'log-err');
+                        }
                     }
                 }
                 captureDone = true;
@@ -356,31 +377,20 @@
                         let applyOk = null;
                         let applyMsg = 'Dry-Run (chưa áp dụng lên LMS)';
                         if (mode === 'auto_apply') {
-                            try {
-                                const ap = await withApplyLock(() => sendExtMessage({
-                                    type: 'exec_job',
-                                    action: 'apply_classification',
-                                    id: qid,
-                                    parsed,
-                                    show_flow: !!el('flowHighlightChk').checked,
-                                    chromeTabId: lmsTabs[0].chrome_tab_id
-                                }));
-                                if (!ap || !ap.ok) throw new Error((ap && ap.error) || 'Áp dụng LMS thất bại');
-                                applyOk = true;
-                                applyMsg = ap.message || 'Đã áp dụng lên LMS';
-                            } catch (apErr) {
-                                if (!navigator.onLine) triggerEmergencyNetworkLoss();
-                                applyOk = false;
-                                applyMsg = apErr.message;
-                                errCount++;
-                                failedIds.add(qid);
-                            }
+                            const ap = await withApplyLock(() => sendExtMessage({
+                                type: 'exec_job',
+                                action: 'apply_classification',
+                                id: qid,
+                                parsed,
+                                show_flow: !!el('flowHighlightChk').checked,
+                                chromeTabId: lmsTabs[0].chrome_tab_id
+                            }));
+                            if (!ap || !ap.ok) throw new Error((ap && ap.error) || 'Áp dụng LMS thất bại');
+                            applyOk = true;
+                            applyMsg = ap.message || 'Đã áp dụng lên LMS';
                         }
 
-                        if (applyOk !== false) {
-                            completedOkIds.add(qid);
-                        }
-
+                        completedOkIds.add(qid);
                         const endTimeStr = new Date().toLocaleTimeString('vi-VN');
                         const durationStr = formatDurationMs(Date.now() - itemStartMs);
                         const appRes = await apiPost('/api/history/append', {
@@ -395,31 +405,46 @@
                             duration: durationStr,
                             slot_label: slotLabel
                         });
-                        if (appRes && appRes.summary) updateStatsUI(appRes.summary, errCount);
+                        if (appRes && appRes.summary) updateStatsUI(appRes.summary, failedIds.size);
 
                         appendLog(
                             `[G#${slotIdx}][${stt}/${ids.length}] ${qid} -> ${parsed.status} | KCT: ${parsed.effectiveIid || 'NONE'}${parsed.ctvNote !== 'KHÔNG' ? ' | ' + parsed.ctvNote : ''}`,
-                            applyOk === false ? 'log-err' : 'log-ok'
+                            'log-ok'
                         );
                     } catch (err) {
                         if (!navigator.onLine) triggerEmergencyNetworkLoss();
-                        errCount++;
                         failedIds.add(qid);
                         const endTimeStr = new Date().toLocaleTimeString('vi-VN');
                         const durationStr = formatDurationMs(Date.now() - itemStartMs);
-                        const appRes = await apiPost('/api/history/append', {
-                            stt,
-                            id: qid,
-                            parsed: { status: 'Lỗi', statusCode: '' },
-                            apply_ok: false,
-                            apply_message: err.message,
-                            start_time: startTimeStr,
-                            end_time: endTimeStr,
-                            duration: durationStr,
-                            slot_label: slotLabel
-                        }).catch(() => null);
-                        if (appRes && appRes.summary) updateStatsUI(appRes.summary, errCount);
-                        appendLog(`[G#${slotIdx}][${stt}/${ids.length}] Lỗi ${qid}: ${err.message}`, 'log-err');
+                        const errMsg = (err && err.message) ? err.message : String(err);
+                        if (autoRetry && !stopRequested && !networkLossTriggered) {
+                            round2Queue.push({ stt, id: qid, image });
+                            pendingFailures.set(qid, {
+                                stt,
+                                id: qid,
+                                apply_message: errMsg,
+                                start_time: startTimeStr,
+                                end_time: endTimeStr,
+                                duration: durationStr,
+                                slot_label: slotLabel
+                            });
+                            el('stErr').textContent = String(failedIds.size);
+                            appendLog(`[G#${slotIdx}][${stt}/${ids.length}] ⚠️ Lỗi ${qid} (Đợt 1): ${errMsg} → Đưa vào Đợt 2.`, 'log-warn');
+                        } else {
+                            const appRes = await apiPost('/api/history/append', {
+                                stt,
+                                id: qid,
+                                parsed: { status: 'Lỗi', statusCode: '' },
+                                apply_ok: false,
+                                apply_message: errMsg,
+                                start_time: startTimeStr,
+                                end_time: endTimeStr,
+                                duration: durationStr,
+                                slot_label: slotLabel
+                            }).catch(() => null);
+                            if (appRes && appRes.summary) updateStatsUI(appRes.summary, failedIds.size);
+                            appendLog(`[G#${slotIdx}][${stt}/${ids.length}] Lỗi ${qid}: ${errMsg}`, 'log-err');
+                        }
                     }
                 }
             };
@@ -429,15 +454,158 @@
                 ...workerTabs.map((t, i) => runGeminiWorker(t, i + 1))
             ]);
 
+            if (autoRetry && round2Queue.length > 0 && !stopRequested && !networkLossTriggered) {
+                round2Retried = round2Queue.length;
+                const r2Tasks = round2Queue.splice(0, round2Queue.length);
+                appendLog(`🔄 Bắt đầu Đợt 2 (ReEdit): ${round2Retried} câu bị lỗi...`, 'log-warn');
+                apiPost('/api/batch_round2_start', {
+                    count: round2Retried,
+                    ids: r2Tasks.map((t) => t.id)
+                }).catch(() => {});
+
+                const runRound2Worker = async (gemTab, slotIdx) => {
+                    const slotLabel = `G${slotIdx}-Đ2`;
+                    while (!stopRequested) {
+                        if (!navigator.onLine) {
+                            triggerEmergencyNetworkLoss();
+                            break;
+                        }
+                        const task = r2Tasks.shift();
+                        if (!task) break;
+
+                        const { stt, id: qid } = task;
+                        let img = task.image;
+                        const itemStartMs = Date.now();
+                        const startTimeStr = new Date(itemStartMs).toLocaleTimeString('vi-VN');
+                        apiPost('/api/batch_item_start', {
+                            stt,
+                            id: qid,
+                            total: ids.length,
+                            slot_label: slotLabel
+                        }).catch(() => {});
+
+                        try {
+                            if (!img) {
+                                const cap = await withApplyLock(() => sendExtMessage({
+                                    type: 'exec_job',
+                                    action: 'lms_capture',
+                                    id: qid,
+                                    chromeTabId: lmsTabs[0].chrome_tab_id
+                                }));
+                                if (!cap || !cap.ok || !cap.image) throw new Error((cap && cap.error) || 'Chụp thất bại');
+                                img = cap.image;
+                                await apiPost('/api/history/save_capture', { id: qid, stt, image: img }).catch(() => {});
+                            }
+
+                            const gRes = await sendExtMessage({
+                                type: 'exec_job',
+                                action: 'gemini_process',
+                                id: qid,
+                                image: img,
+                                prompt: promptTemplate,
+                                chromeTabId: gemTab.chrome_tab_id
+                            });
+                            if (!gRes || !gRes.ok || !gRes.output) throw new Error((gRes && gRes.error) || 'Gemini trả về rỗng');
+
+                            const parsed = window.__KIID_PARSER__.parseKiIDOutput(gRes.output);
+                            if (!parsed.valid) throw new Error('Không parse được TRANG_THAI từ phản hồi Gemini!');
+
+                            let applyOk = null;
+                            let applyMsg = 'Dry-Run (chưa áp dụng lên LMS)';
+                            if (mode === 'auto_apply') {
+                                const ap = await withApplyLock(() => sendExtMessage({
+                                    type: 'exec_job',
+                                    action: 'apply_classification',
+                                    id: qid,
+                                    parsed,
+                                    show_flow: !!el('flowHighlightChk').checked,
+                                    chromeTabId: lmsTabs[0].chrome_tab_id
+                                }));
+                                if (!ap || !ap.ok) throw new Error((ap && ap.error) || 'Áp dụng LMS thất bại');
+                                applyOk = true;
+                                applyMsg = ap.message || 'Đã áp dụng lên LMS';
+                            }
+
+                            round2Rescued++;
+                            completedOkIds.add(qid);
+                            failedIds.delete(qid);
+                            pendingFailures.delete(qid);
+
+                            const endTimeStr = new Date().toLocaleTimeString('vi-VN');
+                            const durationStr = formatDurationMs(Date.now() - itemStartMs);
+                            const appRes = await apiPost('/api/history/append', {
+                                stt,
+                                id: qid,
+                                parsed,
+                                apply_ok: applyOk,
+                                apply_message: applyMsg,
+                                raw_output: gRes.output,
+                                start_time: startTimeStr,
+                                end_time: endTimeStr,
+                                duration: durationStr,
+                                slot_label: slotLabel
+                            });
+                            if (appRes && appRes.summary) updateStatsUI(appRes.summary, failedIds.size);
+
+                            appendLog(
+                                `[Đợt 2][G#${slotIdx}][${stt}/${ids.length}] ✅ Cứu thành công ${qid} -> ${parsed.status} | KCT: ${parsed.effectiveIid || 'NONE'}`,
+                                'log-ok'
+                            );
+                        } catch (err) {
+                            if (!navigator.onLine) triggerEmergencyNetworkLoss();
+                            failedIds.add(qid);
+                            pendingFailures.delete(qid);
+                            const endTimeStr = new Date().toLocaleTimeString('vi-VN');
+                            const durationStr = formatDurationMs(Date.now() - itemStartMs);
+                            const errMsg = (err && err.message) ? err.message : String(err);
+                            const appRes = await apiPost('/api/history/append', {
+                                stt,
+                                id: qid,
+                                parsed: { status: 'Lỗi', statusCode: '' },
+                                apply_ok: false,
+                                apply_message: `[Đợt 2] ${errMsg}`,
+                                start_time: startTimeStr,
+                                end_time: endTimeStr,
+                                duration: durationStr,
+                                slot_label: slotLabel
+                            }).catch(() => null);
+                            if (appRes && appRes.summary) updateStatsUI(appRes.summary, failedIds.size);
+                            appendLog(`[Đợt 2][G#${slotIdx}][${stt}/${ids.length}] ❌ Vẫn lỗi ${qid}: ${errMsg}`, 'log-err');
+                        }
+                    }
+                };
+
+                await Promise.all(workerTabs.map((t, i) => runRound2Worker(t, i + 1)));
+            }
+
+            for (const pf of pendingFailures.values()) {
+                const flushRes = await apiPost('/api/history/append', {
+                    stt: pf.stt,
+                    id: pf.id,
+                    parsed: { status: 'Lỗi', statusCode: '' },
+                    apply_ok: false,
+                    apply_message: pf.apply_message,
+                    start_time: pf.start_time,
+                    end_time: pf.end_time,
+                    duration: pf.duration,
+                    slot_label: pf.slot_label,
+                    skip_discord: true
+                }).catch(() => null);
+                if (flushRes && flushRes.summary) updateStatsUI(flushRes.summary, failedIds.size);
+            }
+
             const finalUnfinished = ids.filter((id) => !completedOkIds.has(id) || failedIds.has(id));
             const reason = networkLossTriggered ? 'network_loss' : (stopRequested ? 'stopped' : 'completed');
             const fin = await apiPost('/api/history/finalize', {
                 reason,
-                unfinished_ids: finalUnfinished
+                unfinished_ids: finalUnfinished,
+                round2_retried: round2Retried,
+                round2_rescued: round2Rescued
             });
             const sm = (fin && fin.session && fin.session.summary) || {};
+            const r2Suffix = round2Retried > 0 ? ` | Đợt 2 cứu: ${round2Rescued}/${round2Retried}` : '';
             appendLog(
-                `HOÀN TẤT (${reason}): Tổng ${sm.processed || 0} | BỊ LOẠI: ${sm.loai || 0} | KHÔNG BỊ LOẠI: ${sm.khong_bi_loai || 0}`,
+                `HOÀN TẤT (${reason}): Tổng ${sm.processed || 0} | BỊ LOẠI: ${sm.loai || 0} | KHÔNG BỊ LOẠI: ${sm.khong_bi_loai || 0}${r2Suffix}`,
                 'log-ok'
             );
             if (fin && fin.email_sent) {
@@ -451,6 +619,7 @@
             el('startBtn').disabled = false;
             el('stopBtn').disabled = true;
             el('collectIdsBtn').disabled = false;
+            if (el('autoRetryChk')) el('autoRetryChk').disabled = false;
             sendExtMessage({ type: 'set_keep_awake', active: false }).catch(() => {});
         }
     }
@@ -462,6 +631,9 @@
     el('promptInput').value = localStorage.getItem(STORAGE_PROMPT) || buildDefaultPrompt(currentGrade);
     el('runModeSelect').value = localStorage.getItem(STORAGE_MODE) || 'dry_run';
     el('flowHighlightChk').checked = localStorage.getItem(STORAGE_FLOW_HL) !== 'false';
+    if (el('autoRetryChk')) {
+        el('autoRetryChk').checked = localStorage.getItem(STORAGE_AUTO_RETRY) !== 'false';
+    }
 
     el('themeBtn').addEventListener('click', () => {
         const cur = document.documentElement.getAttribute('data-theme');
@@ -527,6 +699,11 @@
     el('flowHighlightChk').addEventListener('change', () => {
         localStorage.setItem(STORAGE_FLOW_HL, String(el('flowHighlightChk').checked));
     });
+    if (el('autoRetryChk')) {
+        el('autoRetryChk').addEventListener('change', () => {
+            localStorage.setItem(STORAGE_AUTO_RETRY, String(el('autoRetryChk').checked));
+        });
+    }
 
     el('collectIdsBtn').addEventListener('click', async () => {
         el('collectIdsBtn').disabled = true;

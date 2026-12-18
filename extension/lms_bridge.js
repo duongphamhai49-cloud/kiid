@@ -1,7 +1,7 @@
 (() => {
     'use strict';
 
-    const BRIDGE_VERSION = '20261218_kiid_v9';
+    const BRIDGE_VERSION = '20261218_kiid_v10';
     if (window.__KIID_LMS_VERSION__ === BRIDGE_VERSION && window.__KIID_LMS_API) return;
     window.__KIID_LMS_BRIDGE__ = true;
     window.__KIID_LMS_VERSION__ = BRIDGE_VERSION;
@@ -1566,7 +1566,7 @@
             setFlowHighlight(options.showFlow);
         }
 
-        const wantNote = !!(ctvNote && ctvNote !== 'KHÔNG' && /^CTV\s+chuyển/i.test(ctvNote));
+        const wantNote = !!(ctvNote && !/^(KHÔNG|KHONG|NONE|N\/A)$/i.test(ctvNote) && /^CTV\s+/i.test(ctvNote));
         const wantKct = !!(kctIid && kctIid !== 'NONE');
         if (!wantNote && !wantKct) {
             return { ok: true, skipped: true, message: 'Không có thay đổi cần sửa trong form Edit.' };

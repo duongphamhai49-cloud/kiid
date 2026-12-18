@@ -133,6 +133,8 @@
                     } else {
                         ctvNote = 'KHÔNG';
                     }
+                } else if (/^CTV\s+/i.test(ctvNote)) {
+                    // Preserve standalone CTV instructions (e.g. "CTV thiết kế câu hỏi có 2 vị trí điền")
                 } else if (convertType !== 'KHÔNG') {
                     ctvNote = `CTV chuyển câu hỏi sang dạng ${convertType}`;
                 } else {
