@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KiID Side Panel</title>
+<style>
+  :root {
+    --bg: #f3f7f7;
+    --surface: #ffffff;
+    --surface-low: #f8fafc;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+    --primary: #0d9488;
+    --primary-strong: #0f766e;
+    --primary-soft: #ccfbf1;
+    --primary-ink: #115e59;
+    --ok-bg: #d1fae5; --ok-fg: #065f46;
+    --warn-bg: #fef3c7; --warn-fg: #92400e;
+    --err-bg: #fee2e2; --err-fg: #991b1b;
+    --mono: Consolas, "Cascadia Mono", monospace;
+  }
+  [data-theme="dark"] {
+    --bg: #0b1117;
+    --surface: #0f172a;
+    --surface-low: #141c24;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --primary: #14b8a6;
+    --primary-strong: #2dd4bf;
+    --primary-soft: #134e4a;
+    --primary-ink: #99f6e4;
+    --ok-bg: #064e3b; --ok-fg: #6ee7b7;
+    --warn-bg: #451a03; --warn-fg: #fcd34d;
+    --err-bg: #450a0a; --err-fg: #fca5a5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 12.5px; line-height: 1.4;
+  }
+  .hdr {
+    position: sticky; top: 0; z-index: 20;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .brand { font-weight: 800; font-size: 14px; color: var(--primary); display: flex; align-items: center; gap: 6px; }
+  .hdr-tools { display: flex; align-items: center; gap: 5px; }
+  .pill {
+    border: 1px solid var(--border); background: var(--surface-low); color: var(--text);
+    border-radius: 8px; padding: 3px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .pill:hover { border-color: var(--primary); }
+  .ws-badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--err-bg); color: var(--err-fg); }
+  .ws-badge.ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .ws-badge.wait { background: var(--warn-bg); color: var(--warn-fg); }
+
+  .shell { max-width: 480px; margin: 0 auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+  .card-title { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); margin-bottom: 7px; display: flex; justify-content: space-between; align-items: center; }
+
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .seg-group { display: flex; gap: 4px; flex: 1; }
+  .seg-btn {
+    flex: 1; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--surface-low); color: var(--text); font-weight: 700; font-size: 11.5px; cursor: pointer;
+  }
+  .seg-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  label.lbl { display: block; font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+  input[type="text"], select, textarea {
+    width: 100%; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface-low); color: var(--text);
+    padding: 7px 9px; font-family: inherit; font-size: 12px;
+  }
+  textarea { font-family: var(--mono); resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+
+  .btn {
+    border: 1px solid var(--border); background: var(--surface-low); color: var(--text);
+    border-radius: 8px; padding: 7px 10px; font-weight: 700; font-size: 12px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--primary); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-strong); }
+  .btn-soft { background: var(--primary-soft); color: var(--primary-ink); border-color: #5eead4; }
+  .btn-danger { background: var(--err-bg); color: var(--err-fg); border-color: #fca5a5; }
+  .btn-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: #fcd34d; }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .stat-box { background: var(--surface-low); border: 1px solid var(--border); border-radius: 8px; padding: 6px; text-align: center; }
+  .stat-num { font-family: var(--mono); font-size: 16px; font-weight: 800; }
+  .stat-lbl { font-size: 10.5px; color: var(--muted); font-weight: 700; }
+
+  .worker-list { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; }
+  .worker-item { display: flex; justify-content: space-between; align-items: center; background: var(--surface-low); border-radius: 6px; padding: 4px 8px; border: 1px solid var(--border); }
+  .log-box {
+    background: #090e1a; color: #cbd5e1; border-radius: 8px; padding: 8px;
+    font-family: var(--mono); font-size: 11px; max-height: 185px; overflow-y: auto;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .log-ok { color: #34d399; }
+  .log-err { color: #f87171; }
+  .log-warn { color: #fbbf24; }
+</style>
+</head>
+<body>
+  <div class="hdr">
+    <div class="brand">KiID <span id="gradeBadge" style="font-size:11px;padding:1px 6px;border-radius:6px;background:var(--primary-soft);color:var(--primary-ink)">Lớp 8</span></div>
+    <div class="hdr-tools">
+      <span id="wsBadge" class="ws-badge">● Offline</span>
+      <button id="openDpBtn" class="pill" title="Mở Data Processor">🗂️ DP</button>
+      <button id="themeBtn" class="pill" title="Đổi giao diện">☀</button>
+    </div>
+  </div>
+
+  <div class="shell">
+    <!-- Trạng thái kết nối & DOM Scanner -->
+    <div class="card">
+      <div class="card-title">
+        <span>Kết nối Tab & Công cụ Quét DOM</span>
+        <button id="reconnectBtn" class="pill">🔄 Nối lại</button>
+      </div>
+      <div id="workersList" class="worker-list">
+        <div class="worker-item"><span>Đang kiểm tra tab...</span></div>
+      </div>
+      <div style="margin-top:8px;display:flex;gap:6px;">
+        <button id="openScannerBtn" class="btn btn-soft" style="flex:1;">🔍 Mở KiID DOM Scanner trên LMS</button>
+      </div>
+    </div>
+
+    <!-- Cấu hình Khối lớp, Tab Gemini & Prompt -->
+    <div class="card">
+      <div class="card-title"><span>Cấu hình Phân loại</span></div>
+      <div class="row" style="margin-bottom:8px;">
+        <div style="flex:1;">
+          <label class="lbl">Khối lớp</label>
+          <div id="gradeBar" class="seg-group">
+            <button class="seg-btn" data-grade="7">Lớp 7</button>
+            <button class="seg-btn" data-grade="8">Lớp 8</button>
+            <button class="seg-btn" data-grade="9">Lớp 9</button>
+          </div>
+        </div>
+        <div style="width:130px;">
+          <label class="lbl">Tab Gemini</label>
+          <div id="gemTabBar" class="seg-group">
+            <button class="seg-btn" data-tabs="1">1</button>
+            <button class="seg-btn" data-tabs="2">2</button>
+            <button class="seg-btn" data-tabs="3">3</button>
+          </div>
+        </div>
+      </div>
+
+      <label class="lbl" style="display:flex;justify-content:space-between;">
+        <span>Prompt gửi Gemini</span>
+        <a id="resetPromptLink" href="#" style="color:var(--primary);text-decoration:none;font-weight:700;">↺ Mặc định</a>
+      </label>
+      <textarea id="promptInput" rows="4"></textarea>
+    </div>
+
+    <!-- Danh sách ID & Lấy toàn bộ ID kho -->
+    <div class="card">
+      <div class="card-title">
+        <span>Danh sách ID câu hỏi (<span id="idCountBadge">0</span>)</span>
+        <button id="collectIdsBtn" class="pill" style="background:var(--primary-soft);color:var(--primary-ink);border-color:#5eead4;">📥 Lấy toàn bộ ID kho</button>
+      </div>
+      <textarea id="idListInput" rows="4" placeholder="Bấm '📥 Lấy toàn bộ ID kho' trên tab LotusLMS hoặc dán danh sách ID (mỗi dòng 1 ID)..."></textarea>
+
+      <div class="row" style="margin-top:8px;">
+        <div style="flex:1;">
+          <label class="lbl">Tên kho câu hỏi / File History (gửi kèm Gemini)</label>
+          <input id="historyNameInput" type="text" placeholder="VD: B27. Góc nội tiếp (gửi làm phạm vi KCT + tên file)">
+        </div>
+      </div>
+      <div style="margin-top:8px;">
+        <label class="lbl">Chế độ chạy</label>
+        <select id="runModeSelect">
+          <option value="dry_run">1. Quét & Chấm Gemini + Lưu History (Dry-Run, an toàn)</option>
+          <option value="auto_apply">2. Tự động áp dụng lên LMS (Tick trạng thái + Gán KCT + Ghi chú CTV)</option>
+        </select>
+      </div>
+      <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11.5px;font-weight:700;color:var(--muted);cursor:pointer;">
+        <input id="flowHighlightChk" type="checkbox" checked>
+        <span>✨ Highlight vùng thao tác trực tiếp trên LMS</span>
+      </label>
+
+      <div style="display:flex;gap:6px;margin-top:10px;">
+        <button id="startBtn" class="btn btn-primary" style="flex:2;">▶ Bắt đầu phân loại</button>
+        <button id="stopBtn" class="btn btn-danger" style="flex:1;" disabled>⏹ Dừng</button>
+      </div>
+    </div>
+
+    <!-- Thống kê tổng kết -->
+    <div class="card">
+      <div class="card-title"><span>Thống kê phiên chạy</span><span id="progressLbl" style="font-family:var(--mono);">0/0</span></div>
+      <div class="stats-grid">
+        <div class="stat-box"><div id="stTotal" class="stat-num">0</div><div class="stat-lbl">Đã chấm</div></div>
+        <div class="stat-box"><div id="stNotRejected" class="stat-num" style="color:var(--primary);">0</div><div class="stat-lbl">Không bị loại</div></div>
+        <div class="stat-box"><div id="stRejected" class="stat-num" style="color:var(--err-fg);">0</div><div class="stat-lbl">Bị loại</div></div>
+        <div class="stat-box"><div id="stMoiKt" class="stat-num">0</div><div class="stat-lbl">Mới khởi tạo</div></div>
+        <div class="stat-box"><div id="stDaBt" class="stat-num" style="color:var(--ok-fg);">0</div><div class="stat-lbl">Đã biên tập</div></div>
+        <div class="stat-box"><div id="stErr" class="stat-num" style="color:var(--warn-fg);">0</div><div class="stat-lbl">Lỗi</div></div>
+      </div>
+    </div>
+
+    <!-- Logs -->
+    <div class="card">
+      <div class="card-title"><span>Nhật ký hoạt động</span><button id="clearLogBtn" class="pill">Xóa log</button></div>
+      <div id="logBox" class="log-box">Sẵn sàng. Hãy mở tab LotusLMS và Gemini rồi bấm Bắt đầu.</div>
+    </div>
+  </div>
+
+  <script src="parser_kiid.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

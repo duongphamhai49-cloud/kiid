@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KiID Dashboard</title>
+<style>
+  :root {
+    --bg: #f3f7f7; --surface: #ffffff; --low: #f8fafc; --border: #cbd5e1;
+    --text: #0f172a; --muted: #475569; --primary: #0d9488; --primary-soft: #ccfbf1; --primary-ink: #115e59;
+    --ok-bg: #d1fae5; --ok-fg: #065f46; --err-bg: #fee2e2; --err-fg: #991b1b; --warn-bg: #fef3c7; --warn-fg: #92400e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 13.5px; }
+  .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .brand { font-size: 18px; font-weight: 800; color: var(--primary); display: flex; align-items: center; gap: 10px; }
+  .nav { display: flex; gap: 8px; align-items: center; }
+  .btn { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 700; cursor: pointer; text-decoration: none; font-size: 13px; }
+  .btn:hover { border-color: var(--primary); }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-soft { background: var(--primary-soft); color: var(--primary-ink); border-color: #5eead4; }
+  .container { max-width: 1200px; margin: 20px auto; padding: 0 20px; display: grid; gap: 16px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 850px) { .grid-2 { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 12px 0; font-size: 14px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+  .pill-ok { background: var(--ok-bg); color: var(--ok-fg); }
+  .pill-err { background: var(--err-bg); color: var(--err-fg); }
+  .pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  th { background: var(--low); color: var(--muted); font-size: 12px; text-transform: uppercase; }
+  .mono { font-family: Consolas, monospace; }
+  .log-box { background: #090e1a; color: #cbd5e1; border-radius: 8px; padding: 10px; font-family: Consolas, monospace; font-size: 12px; max-height: 280px; overflow-y: auto; white-space: pre-wrap; }
+  .worker-row { display: flex; justify-content: space-between; padding: 7px 10px; background: var(--low); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <span>KiID</span>
+      <span id="extBadge" class="pill pill-err">Extension: Chưa kết nối</span>
+    </div>
+    <div class="nav">
+      <button id="openScannerBtn" class="btn btn-soft">🔍 Mở DOM Scanner trên LMS</button>
+      <a href="/data_processor.html" class="btn btn-primary">🗂️ Mở Data Processor</a>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="grid-2">
+      <div class="card">
+        <h2><span>Tab đang kết nối (:5066)</span><span id="tabCounts" class="mono"></span></h2>
+        <div id="workersWrap">Đang tải...</div>
+      </div>
+      <div class="card">
+        <h2><span>Nhật ký Server Realtime</span></h2>
+        <div id="logsWrap" class="log-box">Đang chờ log...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>Lịch sử các phiên phân loại KiID</span>
+        <button id="refreshHistBtn" class="btn" style="padding:4px 10px;font-size:12px;">🔄 Làm mới</button>
+      </h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Phiên / File</th>
+              <th>Lớp</th>
+              <th>Chế độ</th>
+              <th>Đã chấm</th>
+              <th>Không bị loại</th>
+              <th>Bị loại</th>
+              <th>Ghi chú CTV</th>
+              <th>Thời gian</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="histBody">
+            <tr><td colspan="9">Đang tải lịch sử...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+<script>
+let lastLogId = 0;
+
+async function refreshStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const data = await r.json();
+    const badge = document.getElementById('extBadge');
+    if (data.ext_connected) {
+      badge.className = 'pill pill-ok';
+      badge.textContent = 'Extension: Online (:5066)';
+    } else {
+      badge.className = 'pill pill-err';
+      badge.textContent = 'Extension: Chưa kết nối';
+    }
+
+    const lms = data.lms || [];
+    const gem = data.gemini || [];
+    document.getElementById('tabCounts').textContent = `LMS: ${lms.length} | Gemini: ${gem.length}`;
+    const wrap = document.getElementById('workersWrap');
+    wrap.innerHTML = '';
+    if (lms.length === 0 && gem.length === 0) {
+      wrap.innerHTML = '<div style="color:var(--muted)">Chưa phát hiện tab LMS hoặc Gemini nào.</div>';
+    } else {
+      lms.forEach((w) => {
+        const div = document.createElement('div');
+        div.className = 'worker-row';
+        div.innerHTML = `<div><strong>LMS #${w.slot}</strong> <span class="mono" style="font-size:11px;color:var(--muted)">(tab ${w.chrome_tab_id})</span></div><div>${w.status_text}</div>`;
+        wrap.appendChild(div);
+      });
+      gem.forEach((w) => {
+        const div = document.createElement('div');
+        div.className = 'worker-row';
+        div.innerHTML = `<div><strong>Gemini #${w.slot}</strong> <span class="mono" style="font-size:11px;color:var(--muted)">(tab ${w.chrome_tab_id})</span></div><div>${w.status_text}</div>`;
+        wrap.appendChild(div);
+      });
+    }
+  } catch (_) {}
+}
+
+async function refreshLogs() {
+  try {
+    const r = await fetch(`/api/logs?after=${lastLogId}`);
+    const data = await r.json();
+    const box = document.getElementById('logsWrap');
+    const logs = data.logs || [];
+    if (logs.length > 0 && lastLogId === 0) box.innerHTML = '';
+    for (const lg of logs) {
+      if (lg.id > lastLogId) lastLogId = lg.id;
+      const line = document.createElement('div');
+      line.textContent = `[${lg.time}] [${lg.level}] ${lg.message}`;
+      if (lg.level === 'ERROR') line.style.color = '#f87171';
+      else if (lg.level === 'OK') line.style.color = '#34d399';
+      else if (lg.level === 'WARN') line.style.color = '#fbbf24';
+      box.appendChild(line);
+    }
+    while (box.children.length > 300) box.removeChild(box.firstChild);
+    if (logs.length > 0) box.scrollTop = box.scrollHeight;
+  } catch (_) {}
+}
+
+async function refreshHistory() {
+  try {
+    const r = await fetch('/api/history/list');
+    const data = await r.json();
+    const body = document.getElementById('histBody');
+    const files = data.files || [];
+    if (files.length === 0) {
+      body.innerHTML = '<tr><td colspan="9" style="color:var(--muted)">Chưa có phiên phân loại nào trong thư mục history/.</td></tr>';
+      return;
+    }
+    body.innerHTML = '';
+    for (const f of files) {
+      const sm = f.summary || {};
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${f.filename}</strong><div style="font-size:11px;color:var(--muted)">${f.started_at || ''}</div></td>
+        <td>Lớp ${f.grade || '?'}</td>
+        <td><span class="mono">${f.mode || ''}</span></td>
+        <td class="mono"><strong>${sm.processed || 0}</strong> / ${sm.total_planned || 0}</td>
+        <td><span class="pill pill-ok">${sm.khong_bi_loai || 0}</span> <span style="font-size:11px;color:var(--muted)">(MKT:${sm.moi_khoi_tao || 0}, ĐBT:${sm.da_bien_tap || 0})</span></td>
+        <td><span class="pill pill-err">${sm.loai || 0}</span></td>
+        <td class="mono">${sm.co_ghi_chu_ctv || 0}</td>
+        <td>${f.duration_str || (f.finalized ? 'Xong' : 'Đang chạy...')}</td>
+        <td><a class="btn btn-soft" style="padding:4px 10px;font-size:12px;" href="/data_processor.html?file=${encodeURIComponent(f.filename)}">Mở xử lý</a></td>
+      `;
+      body.appendChild(tr);
+    }
+  } catch (_) {}
+}
+
+document.getElementById('openScannerBtn').addEventListener('click', async () => {
+  const r = await fetch('/api/ext/command', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'lms', action: 'open_dom_scanner', payload: {} })
+  });
+  const j = await r.json();
+  if (j.ok) alert('Đã mở KiID DOM Scanner trên tab LotusLMS!');
+  else alert('Lỗi: ' + (j.error || 'Chưa kết nối Extension/LMS'));
+});
+
+document.getElementById('refreshHistBtn').addEventListener('click', refreshHistory);
+
+refreshStatus();
+refreshLogs();
+refreshHistory();
+setInterval(refreshStatus, 2000);
+setInterval(refreshLogs, 1500);
+</script>
+</body>
+</html>

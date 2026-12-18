@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KiID — Data Processor</title>
+<style>
+  :root {
+    --bg: #f3f7f7; --surface: #ffffff; --low: #f8fafc; --border: #cbd5e1;
+    --text: #0f172a; --muted: #475569; --primary: #0d9488; --primary-soft: #ccfbf1; --primary-ink: #115e59;
+    --ok-bg: #d1fae5; --ok-fg: #065f46; --err-bg: #fee2e2; --err-fg: #991b1b; --warn-bg: #fef3c7; --warn-fg: #92400e;
+    --blue-bg: #dbeafe; --blue-fg: #1e40af;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 13px; }
+  .header { position: sticky; top: 0; z-index: 30; background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .brand { font-size: 17px; font-weight: 800; color: var(--primary); }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  select, input[type="text"], textarea { border: 1px solid var(--border); border-radius: 7px; padding: 6px 9px; background: var(--low); color: var(--text); font-family: inherit; font-size: 12.5px; }
+  .btn { padding: 6px 11px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 700; cursor: pointer; font-size: 12px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+  .btn:hover:not(:disabled) { border-color: var(--primary); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-soft { background: var(--primary-soft); color: var(--primary-ink); border-color: #5eead4; }
+  .btn-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: #fcd34d; }
+
+  .main { max-width: 1280px; margin: 16px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 14px; }
+  .summary-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  @media (max-width: 900px) { .summary-bar { grid-template-columns: repeat(3, 1fr); } }
+  .sum-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; text-align: center; }
+  .sum-val { font-family: Consolas, monospace; font-size: 20px; font-weight: 800; }
+  .sum-lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+
+  .toolbar { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--low); font-weight: 700; font-size: 12px; cursor: pointer; }
+  .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  .cards { display: flex; flex-direction: column; gap: 12px; }
+  .q-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: grid; grid-template-columns: 280px 1fr; gap: 16px; }
+  @media (max-width: 900px) { .q-card { grid-template-columns: 1fr; } }
+  .q-thumb-box { background: var(--low); border: 1px solid var(--border); border-radius: 8px; padding: 6px; text-align: center; max-height: 290px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .q-thumb-box img { max-width: 100%; max-height: 274px; object-fit: contain; cursor: zoom-in; }
+  .q-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .badge { padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+  .b-mkt { background: var(--blue-bg); color: var(--blue-fg); }
+  .b-dbt { background: var(--ok-bg); color: var(--ok-fg); }
+  .b-loai { background: var(--err-bg); color: var(--err-fg); }
+  .b-warn { background: var(--warn-bg); color: var(--warn-fg); }
+
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  @media (max-width: 700px) { .field-grid { grid-template-columns: 1fr; } }
+  .lbl { display: block; font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; margin-bottom: 3px; }
+  .kct-wrap { position: relative; }
+  .kct-dd { position: absolute; left: 0; right: 0; top: 100%; z-index: 50; background: var(--surface); border: 1px solid var(--primary); border-radius: 8px; max-height: 220px; overflow-y: auto; box-shadow: 0 10px 24px rgba(0,0,0,0.16); display: none; }
+  .kct-opt { padding: 7px 10px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 12px; }
+  .kct-opt:hover { background: var(--primary-soft); }
+  .q-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .mono { font-family: Consolas, monospace; }
+
+  #imgModal { display: none; position: fixed; inset: 0; z-index: 999; background: rgba(15,23,42,0.9); align-items: center; justify-content: center; padding: 20px; }
+  #imgModal img { max-width: 95vw; max-height: 92vh; background: #fff; border-radius: 8px; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">KiID — Data Processor</div>
+    <div class="controls">
+      <select id="scopeSelect" title="Thư mục hiển thị">
+        <option value="active">📁 Đang xử lý</option>
+        <option value="done">✅ Đã xong (Done)</option>
+        <option value="all">🗂️ Tất cả</option>
+      </select>
+      <select id="fileSelect" style="min-width:230px;"></select>
+      <input id="uploadJsonInput" type="file" accept=".json,application/json" style="display:none;">
+      <button id="uploadJsonBtn" class="btn btn-soft">📂 Tải file (.json)</button>
+      <button id="moveDoneBtn" class="btn btn-warn" disabled>✅ Chuyển vào Done</button>
+      <button id="downloadLocalBtn" class="btn" style="display:none;">⬇️ Tải JSON đã sửa</button>
+      <label class="lbl" style="margin:0;">Lớp tra KCT:</label>
+      <select id="kctGradeSelect">
+        <option value="7">Lớp 7</option>
+        <option value="8" selected>Lớp 8</option>
+        <option value="9">Lớp 9</option>
+      </select>
+      <button id="reloadBtn" class="btn">🔄 Tải lại</button>
+      <a href="/" class="btn btn-soft">📊 Dashboard</a>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="summary-bar">
+      <div class="sum-card"><div id="sTotal" class="sum-val">0</div><div class="sum-lbl">Đã phân loại</div></div>
+      <div class="sum-card"><div id="sNotRej" class="sum-val" style="color:var(--primary)">0</div><div class="sum-lbl">Không bị loại</div></div>
+      <div class="sum-card"><div id="sRej" class="sum-val" style="color:var(--err-fg)">0</div><div class="sum-lbl">Bị loại</div></div>
+      <div class="sum-card"><div id="sMkt" class="sum-val" style="color:var(--blue-fg)">0</div><div class="sum-lbl">Mới khởi tạo</div></div>
+      <div class="sum-card"><div id="sDbt" class="sum-val" style="color:var(--ok-fg)">0</div><div class="sum-lbl">Đã biên tập</div></div>
+      <div class="sum-card"><div id="sCtv" class="sum-val" style="color:var(--warn-fg)">0</div><div class="sum-lbl">Ghi chú CTV</div></div>
+    </div>
+
+    <div class="toolbar">
+      <div class="tabs" id="filterTabs">
+        <button class="tab active" data-filter="all">Tất cả</button>
+        <button class="tab" data-filter="not_rejected">Không bị loại</button>
+        <button class="tab" data-filter="editing">Mới khởi tạo</button>
+        <button class="tab" data-filter="completed_editing">Đã biên tập</button>
+        <button class="tab" data-filter="rejected">Bị loại</button>
+        <button class="tab" data-filter="ctv">Có ghi chú CTV</button>
+        <button class="tab" data-filter="error">Lỗi</button>
+      </div>
+      <input id="searchBox" type="text" placeholder="Lọc theo ID, KCT, giải thích..." style="min-width:240px;">
+    </div>
+
+    <div id="cardsWrap" class="cards">
+      <div class="sum-card">Chọn một phiên History phía trên để xem & xử lý từng câu hỏi.</div>
+    </div>
+  </div>
+
+  <div id="imgModal" onclick="this.style.display='none'">
+    <img id="imgModalPic" src="" alt="Preview">
+  </div>
+
+<script>
+let currentSession = null;
+let currentFilter = 'all';
+let currentSearch = '';
+
+const el = (id) => document.getElementById(id);
+
+function renderSummary(sm) {
+  sm = sm || {};
+  el('sTotal').textContent = sm.processed || 0;
+  el('sNotRej').textContent = sm.khong_bi_loai || 0;
+  el('sRej').textContent = sm.loai || 0;
+  el('sMkt').textContent = sm.moi_khoi_tao || 0;
+  el('sDbt').textContent = sm.da_bien_tap || 0;
+  el('sCtv').textContent = sm.co_ghi_chu_ctv || 0;
+}
+
+function itemMatches(it) {
+  if (currentFilter === 'not_rejected' && it.status_code === 'rejected') return false;
+  if (currentFilter === 'editing' && it.status_code !== 'editing') return false;
+  if (currentFilter === 'completed_editing' && it.status_code !== 'completed_editing') return false;
+  if (currentFilter === 'rejected' && it.status_code !== 'rejected') return false;
+  if (currentFilter === 'ctv' && (!it.ctv_note || it.ctv_note === 'KHÔNG')) return false;
+  if (currentFilter === 'error' && it.apply_ok !== false) return false;
+  if (currentSearch) {
+    const hay = `${it.id} ${it.kct_iid} ${it.kct_name} ${it.ctv_note} ${it.reject_reason} ${it.summary_note}`.toLowerCase();
+    if (!hay.includes(currentSearch.toLowerCase())) return false;
+  }
+  return true;
+}
+
+function statusBadge(it) {
+  if (it.status_code === 'completed_editing') return '<span class="badge b-dbt">Đã biên tập</span>';
+  if (it.status_code === 'rejected') return '<span class="badge b-loai">Loại</span>';
+  if (it.status_code === 'editing') return '<span class="badge b-mkt">Mới khởi tạo</span>';
+  return `<span class="badge b-warn">${it.status || 'Lỗi'}</span>`;
+}
+
+function renderCards() {
+  const wrap = el('cardsWrap');
+  if (!currentSession || !Array.isArray(currentSession.items)) {
+    wrap.innerHTML = '<div class="sum-card">Chưa có dữ liệu phiên phân loại.</div>';
+    return;
+  }
+  const items = currentSession.items.filter(itemMatches);
+  if (items.length === 0) {
+    wrap.innerHTML = '<div class="sum-card">Không có câu hỏi nào khớp bộ lọc hiện tại.</div>';
+    return;
+  }
+  wrap.innerHTML = '';
+  const folder = currentSession.backup_folder || '';
+
+  for (const it of items) {
+    const card = document.createElement('div');
+    card.className = 'q-card';
+    const imgUrl = `/api/history/image?folder=${encodeURIComponent(folder)}&id=${encodeURIComponent(it.id)}`;
+
+    card.innerHTML = `
+      <div>
+        <div class="q-thumb-box">
+          <img src="${imgUrl}" alt="${it.id}" onerror="this.parentElement.innerHTML='<span style=color:var(--muted)>Không có ảnh backup</span>'" onclick="document.getElementById('imgModalPic').src=this.src;document.getElementById('imgModal').style.display='flex';">
+        </div>
+        <div style="margin-top:8px;font-size:11.5px;color:var(--muted);">
+          <div><strong>Độ khó:</strong> ${it.difficulty || 'N/A'} | <strong>Dạng:</strong> ${it.current_type || 'N/A'}</div>
+          <div><strong>Áp dụng LMS:</strong> ${it.apply_ok === true ? '<span style="color:var(--ok-fg);font-weight:700">Đã xong</span>' : (it.apply_ok === false ? '<span style="color:var(--err-fg);font-weight:700">Lỗi: ' + (it.apply_message || '') + '</span>' : 'Chưa áp dụng (Dry-Run)')}</div>
+        </div>
+      </div>
+      <div>
+        <div class="q-head">
+          <div>
+            <strong>#${it.stt}</strong> &bull; <span class="mono" style="font-weight:800">${it.id}</span>
+            &nbsp;${statusBadge(it)}
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <select class="inp-status" style="padding:4px 8px;">
+              <option value="editing" ${it.status_code === 'editing' ? 'selected' : ''}>Mới khởi tạo</option>
+              <option value="completed_editing" ${it.status_code === 'completed_editing' ? 'selected' : ''}>Đã biên tập</option>
+              <option value="rejected" ${it.status_code === 'rejected' ? 'selected' : ''}>Loại</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="kct-wrap">
+            <label class="lbl">KCT IID (8 chữ số) & Tìm nhanh</label>
+            <input type="text" class="inp-kct-iid mono" value="${(it.kct_iid || '').replace(/"/g, '&quot;')}" placeholder="Nhập mã 8 số hoặc từ khóa để tìm KCT...">
+            <div class="kct-dd"></div>
+          </div>
+          <div>
+            <label class="lbl">Tên KCT tương ứng</label>
+            <input type="text" class="inp-kct-name" value="${(it.kct_name || '').replace(/"/g, '&quot;')}" readonly>
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div>
+            <label class="lbl">Ghi chú chuyển dạng cho CTV (in đậm cuối đề)</label>
+            <div style="display:flex;gap:4px;">
+              <select class="sel-ctv-preset" style="width:140px;">
+                <option value="">-- Chọn nhanh --</option>
+                <option value="KHÔNG">KHÔNG</option>
+                <option value="CTV chuyển câu hỏi sang dạng Đúng sai">Đúng sai</option>
+                <option value="CTV chuyển câu hỏi sang dạng Trắc nghiệm lựa chọn">Trắc nghiệm</option>
+                <option value="CTV chuyển câu hỏi sang dạng Trắc nghiệm lựa chọn (Khẳng định nào sau đây đúng/sai?)">Trắc nghiệm (Đúng/Sai?)</option>
+                <option value="CTV chuyển câu hỏi sang dạng Điền đáp án">Điền đáp án</option>
+                <option value="CTV chuyển câu hỏi sang dạng Điền từ có gợi ý">Điền từ</option>
+                <option value="CTV chuyển câu hỏi sang dạng Ghép nối">Ghép nối</option>
+              </select>
+              <input type="text" class="inp-ctv-note" style="flex:1;" value="${(it.ctv_note || 'KHÔNG').replace(/"/g, '&quot;')}">
+            </div>
+          </div>
+          <div>
+            <label class="lbl">Lý do loại (nếu Loại)</label>
+            <input type="text" class="inp-reject" value="${(it.reject_reason || '').replace(/"/g, '&quot;')}">
+          </div>
+        </div>
+
+        <div style="font-size:12px;color:var(--muted);background:var(--low);padding:7px 10px;border-radius:7px;border:1px solid var(--border);">
+          <strong>Giải thích AI:</strong> ${it.summary_note || '(Không có)'}
+          ${it.kct_iid_backup && it.kct_iid_backup !== 'NONE' ? `<div style="margin-top:3px;"><strong>IID Backup đầu 3:</strong> <span class="mono">${it.kct_iid_backup}</span></div>` : ''}
+        </div>
+
+        <div class="q-actions">
+          <button class="btn btn-save">💾 Lưu chỉnh sửa</button>
+          <button class="btn btn-search">🔍 Tìm câu này trên LMS</button>
+          <button class="btn btn-primary btn-apply">⚡ Áp dụng lên LMS</button>
+          <span class="msg-inline" style="font-size:11.5px;font-weight:700;"></span>
+        </div>
+      </div>
+    `;
+
+    const inpStatus = card.querySelector('.inp-status');
+    const inpIid = card.querySelector('.inp-kct-iid');
+    const inpKctName = card.querySelector('.inp-kct-name');
+    const dd = card.querySelector('.kct-dd');
+    const selPreset = card.querySelector('.sel-ctv-preset');
+    const inpCtv = card.querySelector('.inp-ctv-note');
+    const inpReject = card.querySelector('.inp-reject');
+    const msgEl = card.querySelector('.msg-inline');
+
+    selPreset.addEventListener('change', () => {
+      if (selPreset.value) inpCtv.value = selPreset.value;
+    });
+
+    let searchTimer = null;
+    inpIid.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      const q = inpIid.value.trim();
+      if (!q) { dd.style.display = 'none'; return; }
+      searchTimer = setTimeout(async () => {
+        const g = el('kctGradeSelect').value;
+        const r = await fetch(`/api/kct/search?grade=${encodeURIComponent(g)}&q=${encodeURIComponent(q)}&limit=20`);
+        const j = await r.json();
+        const list = j.items || [];
+        if (list.length === 0) { dd.style.display = 'none'; return; }
+        dd.innerHTML = '';
+        for (const opt of list) {
+          const row = document.createElement('div');
+          row.className = 'kct-opt';
+          row.innerHTML = `<strong class="mono">${opt.iid}</strong> ${opt.is_deprecated ? '<span style="color:var(--err-fg)">[Đầu 4]</span>' : ''} — ${opt.name} <div style="font-size:10.5px;color:var(--muted)">${opt.chuong} / ${opt.bai}</div>`;
+          row.onclick = () => {
+            inpIid.value = opt.iid;
+            inpKctName.value = opt.name;
+            dd.style.display = 'none';
+          };
+          dd.appendChild(row);
+        }
+        dd.style.display = 'block';
+      }, 180);
+    });
+    document.addEventListener('click', (ev) => {
+      if (!card.contains(ev.target)) dd.style.display = 'none';
+    });
+
+    const collectUpdates = () => {
+      const sc = inpStatus.value;
+      const statusLabel = sc === 'completed_editing' ? 'Đã biên tập' : (sc === 'rejected' ? 'Loại' : 'Mới khởi tạo');
+      return {
+        status: statusLabel,
+        status_code: sc,
+        kct_iid: inpIid.value.trim() || 'NONE',
+        kct_name: inpKctName.value.trim() || 'NONE',
+        ctv_note: inpCtv.value.trim() || 'KHÔNG',
+        reject_reason: inpReject.value.trim() || 'NONE'
+      };
+    };
+
+    card.querySelector('.btn-save').onclick = async () => {
+      const updates = collectUpdates();
+      if (isLocalUpload) {
+        Object.assign(it, updates);
+        currentSession.summary = recomputeLocalSummary(currentSession.items, currentSession.summary?.total_planned);
+        renderSummary(currentSession.summary);
+        msgEl.textContent = '✅ Đã lưu tạm (bấm Tải JSON đã sửa để xuất file)';
+        msgEl.style.color = 'var(--ok-fg)';
+        return;
+      }
+      const r = await fetch('/api/history/update_item', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename: currentSession.filename, id: it.id, updates })
+      });
+      const j = await r.json();
+      if (j.ok) {
+        Object.assign(it, j.item);
+        renderSummary(j.summary);
+        msgEl.textContent = '✅ Đã lưu';
+        msgEl.style.color = 'var(--ok-fg)';
+      } else {
+        msgEl.textContent = '❌ ' + (j.error || 'Lỗi lưu');
+        msgEl.style.color = 'var(--err-fg)';
+      }
+    };
+
+    card.querySelector('.btn-search').onclick = async () => {
+      msgEl.textContent = '⏳ Đang tìm...';
+      const r = await fetch('/api/ext/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'lms', action: 'search_only', payload: { id: it.id } })
+      });
+      const j = await r.json();
+      msgEl.textContent = j.ok ? '✅ Đã mở trên LMS' : ('❌ ' + (j.error || 'Lỗi'));
+      msgEl.style.color = j.ok ? 'var(--ok-fg)' : 'var(--err-fg)';
+    };
+
+    card.querySelector('.btn-apply').onclick = async () => {
+      const updates = collectUpdates();
+      Object.assign(it, updates);
+      msgEl.textContent = '⏳ Đang đẩy lên LMS...';
+      msgEl.style.color = 'var(--warn-fg)';
+      const r = await fetch('/api/ext/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: 'lms',
+          action: 'apply_classification',
+          payload: {
+            id: it.id,
+            parsed: {
+              statusCode: updates.status_code,
+              kctIid: updates.kct_iid,
+              effectiveIid: updates.kct_iid,
+              kctName: updates.kct_name,
+              ctvNote: updates.ctv_note,
+              rejectReason: updates.reject_reason
+            }
+          }
+        })
+      });
+      const j = await r.json();
+      const applyOk = !!j.ok;
+      const applyMsg = j.ok ? ((j.data && j.data.message) || 'Đã áp dụng') : (j.error || 'Lỗi áp dụng');
+      if (isLocalUpload) {
+        Object.assign(it, { ...updates, apply_ok: applyOk, apply_message: applyMsg });
+        currentSession.summary = recomputeLocalSummary(currentSession.items, currentSession.summary?.total_planned);
+        renderSummary(currentSession.summary);
+      } else {
+        await fetch('/api/history/update_item', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            filename: currentSession.filename,
+            id: it.id,
+            updates: { ...updates, apply_ok: applyOk, apply_message: applyMsg }
+          })
+        }).then((res) => res.json()).then((u) => {
+          if (u.ok) renderSummary(u.summary);
+        }).catch(() => {});
+      }
+      msgEl.textContent = applyOk ? ('✅ ' + applyMsg) : ('❌ ' + applyMsg);
+      msgEl.style.color = applyOk ? 'var(--ok-fg)' : 'var(--err-fg)';
+    };
+
+    wrap.appendChild(card);
+  }
+}
+
+let isLocalUpload = false;
+
+function recomputeLocalSummary(items, totalPlanned = 0) {
+  let moi_khoi_tao = 0, da_bien_tap = 0, loai = 0, co_ghi_chu_ctv = 0, applied_ok = 0, failed = 0;
+  for (const it of (items || [])) {
+    if (it.status_code === 'completed_editing') da_bien_tap++;
+    else if (it.status_code === 'rejected') loai++;
+    else if (it.status_code === 'editing') moi_khoi_tao++;
+    if (it.ctv_note && !/^(KHÔNG|KHONG|NONE|N\/A)$/i.test(String(it.ctv_note).trim())) co_ghi_chu_ctv++;
+    if (it.apply_ok === true) applied_ok++;
+    else if (it.apply_ok === false) failed++;
+  }
+  return {
+    total_planned: totalPlanned || (items || []).length,
+    processed: (items || []).length,
+    moi_khoi_tao, da_bien_tap, loai,
+    khong_bi_loai: moi_khoi_tao + da_bien_tap,
+    co_ghi_chu_ctv, applied_ok, failed
+  };
+}
+
+function updateDoneControls() {
+  const moveBtn = el('moveDoneBtn');
+  const dlBtn = el('downloadLocalBtn');
+  if (isLocalUpload || !currentSession) {
+    moveBtn.disabled = true;
+    dlBtn.style.display = isLocalUpload ? 'inline-flex' : 'none';
+    return;
+  }
+  dlBtn.style.display = 'none';
+  moveBtn.disabled = false;
+  const inDone = !!(currentSession.in_done || String(currentSession.filename || '').startsWith('Done/'));
+  moveBtn.textContent = inDone ? '↩️ Khôi phục từ Done' : '✅ Chuyển vào Done';
+}
+
+async function loadSession(filename) {
+  if (!filename) {
+    currentSession = null;
+    isLocalUpload = false;
+    renderSummary({});
+    renderCards();
+    updateDoneControls();
+    return;
+  }
+  const r = await fetch(`/api/history/read?file=${encodeURIComponent(filename)}`);
+  const j = await r.json();
+  if (!j.ok) return;
+  isLocalUpload = false;
+  currentSession = j.session;
+  if (['7', '8', '9'].includes(String(currentSession.grade))) {
+    el('kctGradeSelect').value = String(currentSession.grade);
+  }
+  renderSummary(currentSession.summary);
+  renderCards();
+  updateDoneControls();
+}
+
+async function loadFileList(preferredFile = '') {
+  const scope = el('scopeSelect').value || 'active';
+  const r = await fetch(`/api/history/list?scope=${encodeURIComponent(scope)}`);
+  const j = await r.json();
+  const sel = el('fileSelect');
+  sel.innerHTML = '';
+  const files = j.files || [];
+  if (files.length === 0) {
+    sel.innerHTML = '<option value="">(Không có file trong mục này)</option>';
+    await loadSession('');
+    return;
+  }
+  for (const f of files) {
+    const opt = document.createElement('option');
+    opt.value = f.filename;
+    opt.textContent = `${f.filename} (${(f.summary && f.summary.processed) || 0} câu)`;
+    sel.appendChild(opt);
+  }
+  const target = preferredFile && files.some((x) => x.filename === preferredFile) ? preferredFile : files[0].filename;
+  sel.value = target;
+  await loadSession(target);
+}
+
+el('scopeSelect').addEventListener('change', () => loadFileList(''));
+el('fileSelect').addEventListener('change', () => loadSession(el('fileSelect').value));
+el('reloadBtn').addEventListener('click', () => loadFileList(el('fileSelect').value));
+
+el('uploadJsonBtn').addEventListener('click', () => el('uploadJsonInput').click());
+el('uploadJsonInput').addEventListener('change', (ev) => {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(String(reader.result || '{}'));
+      if (!Array.isArray(data.items)) {
+        alert('File JSON không đúng định dạng history KiID (thiếu mảng items)!');
+        return;
+      }
+      isLocalUpload = true;
+      currentSession = data;
+      if (!currentSession.filename) currentSession.filename = file.name;
+      if (['7', '8', '9'].includes(String(currentSession.grade))) {
+        el('kctGradeSelect').value = String(currentSession.grade);
+      }
+      currentSession.summary = currentSession.summary || recomputeLocalSummary(currentSession.items);
+      renderSummary(currentSession.summary);
+      renderCards();
+      updateDoneControls();
+    } catch (err) {
+      alert('Lỗi đọc file JSON: ' + err.message);
+    }
+  };
+  reader.readAsText(file, 'utf-8');
+  ev.target.value = '';
+});
+
+el('downloadLocalBtn').addEventListener('click', () => {
+  if (!currentSession) return;
+  const blob = new Blob([JSON.stringify(currentSession, null, 2)], { type: 'application/json;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (currentSession.filename || 'kiid_session.json').replace(/^Done\//, '');
+  a.click();
+});
+
+el('moveDoneBtn').addEventListener('click', async () => {
+  if (!currentSession || isLocalUpload) return;
+  const inDone = !!(currentSession.in_done || String(currentSession.filename || '').startsWith('Done/'));
+  const r = await fetch('/api/history/move_done', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filename: currentSession.filename, to_done: !inDone })
+  });
+  const j = await r.json();
+  if (!j.ok) {
+    alert('Lỗi di chuyển file: ' + (j.error || 'unknown'));
+    return;
+  }
+  await loadFileList('');
+});
+
+el('searchBox').addEventListener('input', () => {
+  currentSearch = el('searchBox').value;
+  renderCards();
+});
+document.querySelectorAll('#filterTabs .tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#filterTabs .tab').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    renderCards();
+  });
+});
+
+const urlParams = new URLSearchParams(location.search);
+const initFile = urlParams.get('file') || '';
+if (initFile.startsWith('Done/')) el('scopeSelect').value = 'done';
+loadFileList(initFile);
+</script>
+</body>
+</html>

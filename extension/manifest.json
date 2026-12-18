@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "KiID Bridge",
+  "version": "1.0.0",
+  "description": "Phân loại câu hỏi KiID: Quét toàn bộ ID kho, chụp LMS, điều phối đa tab Gemini (@kiid-classifier), tick trạng thái, gán KCT & DOM Scanner.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "sidePanel",
+    "tabs",
+    "scripting",
+    "alarms",
+    "storage",
+    "power",
+    "debugger"
+  ],
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "host_permissions": [
+    "<all_urls>",
+    "*://*.lotuslms.com/*",
+    "*://daymai.vn/*",
+    "https://gemini.google.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "KiID Bridge"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "gemini_shared.js",
+        "gemini_pskill.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.lotuslms.com/*",
+        "*://daymai.vn/*"
+      ],
+      "js": [
+        "lms_relay.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
