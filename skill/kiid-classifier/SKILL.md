@@ -23,8 +23,8 @@ Hệ thống chỉ hỗ trợ **5 dạng** sau (tuyệt đối không tự tạo
 1. `Trắc nghiệm lựa chọn` — Chọn 1 hoặc nhiều đáp án A, B, C, D.
 2. `Điền đáp án` — Điền số / kết quả ngắn gọn (1 hoặc ít ô điền số độc lập hợp lệ).
 3. `Điền từ có gợi ý` — Điền từ/cụm từ có sẵn gợi ý vào chỗ trống.
-4. `Đúng sai` — Câu hỏi Đúng/Sai dạng bảng nhiều mệnh đề / nhiều ý nhận định.
-5. `Ghép nối` — Nối các mục từ cột trái sang cột phải (rất phù hợp khi ghép 3–4 đối tượng với 3–4 giá trị tương ứng, ví dụ ghép tên 4 góc của tứ giác với số đo tương ứng).
+4. `Đúng sai` — Câu hỏi Đúng/Sai dạng bảng nhiều mệnh đề / nhiều ý nhận định; **bắt buộc tất cả các khẳng định đi kèm phải gắn với cùng một đề bài dẫn / cùng một ngữ cảnh chung** (không ghép các ý rời rạc, độc lập vào 1 bảng Đúng/Sai).
+5. `Ghép nối` — Nối các mục từ cột trái sang cột phải (rất phù hợp khi ghép 3–4 đối tượng/biểu thức với 3–4 giá trị tương ứng, ví dụ: ghép tên 4 góc của tứ giác với số đo tương ứng, hoặc ghép 3–4 bài rút gọn đa thức / tính giá trị biểu thức rời rạc với kết quả rút gọn của từng đa thức).
 
 ---
 
@@ -53,7 +53,10 @@ Chỉ áp dụng khi `TRANG_THAI` là `Mới khởi tạo`. Kiểm tra xem dạn
 
 - **Các trường hợp điển hình cần chuyển dạng:**
   - Câu hỏi điền từ/điền đáp án nhưng có quá nhiều ô trống liệt kê tương ứng 1-1 (ví dụ: tính số đo 4 góc A, B, C, D của tứ giác ABCD đang để 4 chỗ trống điền từ -> vi phạm quy định) $\rightarrow$ chuyển sang **`Ghép nối`**.
-  - Bài toán tự luận có nhiều ý chứng minh / nhiều câu hỏi nhỏ a, b, c $\rightarrow$ chuyển sang **`Đúng sai`** (dạng bảng với các mệnh đề tương ứng từng ý) hoặc **`Điền đáp án`** / **`Trắc nghiệm lựa chọn`** tùy cấu trúc.
+  - Bài toán tự luận có nhiều ý chứng minh / nhiều câu hỏi nhỏ a, b, c **xoay quanh cùng một đề bài dẫn / cùng một ngữ cảnh chung** $\rightarrow$ chuyển sang **`Đúng sai`** (dạng bảng với các mệnh đề tương ứng từng ý) hoặc **`Điền đáp án`** / **`Trắc nghiệm lựa chọn`** tùy cấu trúc.
+  - **Quy tắc phân biệt `Đúng sai` và `Ghép nối` (BẮT BUỘC kiểm tra ngữ cảnh chung):**
+    - Chỉ đề xuất **`Đúng sai`** khi phần đề bài đưa ra một ngữ cảnh/giả thiết chung (cùng 1 hình vẽ, 1 giả thiết hình học, 1 bài toán thực tế, hoặc 1 biểu thức/dữ liệu chung) và mọi khẳng định đều bám theo đúng đề bài đó.
+    - **Cảnh giác bẫy đề nhiều ý rời rạc:** Đôi khi đề gốc trông có vẻ phù hợp làm Đúng/Sai nhưng thực chất các khẳng định/ý hỏi lại **rời rạc nhau, không có ngữ cảnh chung, không gắn cùng một giả thiết** (ví dụ: rút gọn nhiều đa thức độc lập nhau, tính giá trị nhiều biểu thức riêng lẻ) $\rightarrow$ **KHÔNG** chuyển sang `Đúng sai`, mà chuyển sang **`Ghép nối`** (cột trái là các đa thức/biểu thức cần rút gọn, cột phải là các kết quả tương ứng) — hoặc `Trắc nghiệm lựa chọn` nếu không phù hợp ghép nối.
   - **Bài toán chỉ có 1 ý chứng minh đơn giản** (nếu giữ lại để biên tập thay vì `Loại`) $\rightarrow$ chuyển sang **`Trắc nghiệm lựa chọn`** theo kiểu *"Khẳng định nào sau đây đúng/sai?"*, với `GHI_CHU_CTV` **chính xác nguyên văn**:
     `CTV chuyển câu hỏi sang dạng Trắc nghiệm lựa chọn (Khẳng định nào sau đây đúng/sai?)`
   - Câu hỏi điền số nhưng kết quả là biểu thức phức tạp khó nhập chuẩn $\rightarrow$ chuyển sang **`Trắc nghiệm lựa chọn`**.
