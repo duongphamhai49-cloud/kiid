@@ -183,7 +183,8 @@ def load_kct_db():
                                 "bai": bai,
                                 "iid": iid,
                                 "name": name,
-                                "is_deprecated": iid.startswith("4"),
+                                "is_deprecated": False,
+                                "is_extended": iid.startswith("4"),
                                 "_norm": _strip_accents(f"{iid} {chuong} {bai} {name}"),
                             }
                         )
@@ -214,13 +215,13 @@ def search_kct(grade=None, query="", limit=30):
                 if row["iid"] == query.strip():
                     score = 100
                 elif all(tok in row["_norm"] for tok in tokens):
-                    score = 50 + (10 if row["iid"].startswith("3") else 0)
+                    score = 50
                 else:
                     matched = sum(1 for tok in tokens if tok in row["_norm"])
                     if matched == 0 or (len(tokens) > 2 and matched < len(tokens) - 1):
                         continue
                     score = matched
-            results.append((score, 0 if not row["is_deprecated"] else 1, row))
+            results.append((score, 0 if row["is_extended"] else 1, row))
 
     results.sort(key=lambda x: (-x[0], x[1], x[2]["iid"]))
     out = []
@@ -232,7 +233,8 @@ def search_kct(grade=None, query="", limit=30):
                 "bai": r["bai"],
                 "iid": r["iid"],
                 "name": r["name"],
-                "is_deprecated": r["is_deprecated"],
+                "is_deprecated": False,
+                "is_extended": r["is_extended"],
             }
         )
     return out
@@ -253,7 +255,8 @@ def get_kct_by_iid(iid, grade=None):
                         "bai": r["bai"],
                         "iid": r["iid"],
                         "name": r["name"],
-                        "is_deprecated": r["is_deprecated"],
+                        "is_deprecated": False,
+                        "is_extended": r["is_extended"],
                     }
     return None
 

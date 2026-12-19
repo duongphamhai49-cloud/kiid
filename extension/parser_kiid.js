@@ -147,9 +147,7 @@
         }
 
         const effectiveIid = extractEightDigitIid(
-            (kctIid && kctIid !== 'NONE')
-                ? (kctIid.startsWith('4') && kctIidBackup && kctIidBackup.startsWith('3') ? kctIidBackup : kctIid)
-                : ''
+            (kctIid && kctIid !== 'NONE') ? kctIid : ''
         );
 
         return {

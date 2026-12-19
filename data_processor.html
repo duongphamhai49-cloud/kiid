@@ -32,9 +32,14 @@
   .sum-lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
 
   .toolbar { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
   .tab { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--low); font-weight: 700; font-size: 12px; cursor: pointer; }
   .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .copy-toast { font-size: 11.5px; font-weight: 700; color: var(--ok-fg); background: var(--ok-bg); padding: 4px 9px; border-radius: 999px; display: none; }
+  .copy-toast.warn { color: var(--warn-fg); background: var(--warn-bg); }
+  .btn-copy-one { padding: 2px 6px; border-radius: 5px; border: 1px solid var(--border); background: var(--low); color: var(--text); font-size: 11px; cursor: pointer; }
+  .btn-copy-one:hover { border-color: var(--primary); background: var(--primary-soft); }
 
   .cards { display: flex; flex-direction: column; gap: 12px; }
   .q-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: grid; grid-template-columns: 280px 1fr; gap: 16px; }
@@ -99,15 +104,30 @@
 
     <div class="toolbar">
       <div class="tabs" id="filterTabs">
-        <button class="tab active" data-filter="all">Tất cả</button>
-        <button class="tab" data-filter="not_rejected">Không bị loại</button>
-        <button class="tab" data-filter="editing">Mới khởi tạo</button>
-        <button class="tab" data-filter="completed_editing">Đã biên tập</button>
-        <button class="tab" data-filter="rejected">Bị loại</button>
-        <button class="tab" data-filter="ctv">Có ghi chú CTV</button>
-        <button class="tab" data-filter="error">Lỗi</button>
+        <button class="tab active" data-filter="all">Tất cả (0)</button>
+        <button class="tab" data-filter="not_rejected">Không bị loại (0)</button>
+        <button class="tab" data-filter="editing">Mới khởi tạo (0)</button>
+        <button class="tab" data-filter="completed_editing">Đã biên tập (0)</button>
+        <button class="tab" data-filter="rejected">Bị loại (0)</button>
+        <button class="tab" data-filter="ctv">Có ghi chú CTV (0)</button>
+        <button class="tab" data-filter="error">Lỗi (0)</button>
       </div>
-      <input id="searchBox" type="text" placeholder="Lọc theo ID, KCT, giải thích..." style="min-width:240px;">
+      <div class="toolbar-right">
+        <input id="searchBox" type="text" placeholder="Lọc theo ID, KCT, giải thích..." style="min-width:210px;">
+        <button id="copyFilteredIdsBtn" class="btn btn-primary" title="Copy toàn bộ ID đang khớp bộ lọc hiện tại (mỗi dòng 1 ID)">📋 Copy đang lọc (0)</button>
+        <select id="copyGroupSelect" title="Chọn nhanh nhóm ID để copy ngay" style="font-weight:700;">
+          <option value="">📋 Copy nhóm ID...</option>
+          <option value="error">❌ Lỗi / chưa xong (0)</option>
+          <option value="rejected">🚫 Bị loại (0)</option>
+          <option value="editing">📝 Mới khởi tạo (0)</option>
+          <option value="completed_editing">✅ Đã biên tập (0)</option>
+          <option value="not_rejected">📘 Không bị loại (0)</option>
+          <option value="ctv">✍️ Có ghi chú CTV (0)</option>
+          <option value="no_kct">⚠️ Thiếu KCT hợp lệ (0)</option>
+          <option value="all">📦 Tất cả ID (0)</option>
+        </select>
+        <span id="copyToast" class="copy-toast"></span>
+      </div>
     </div>
 
     <div id="cardsWrap" class="cards">
@@ -126,6 +146,159 @@ let currentSearch = '';
 
 const el = (id) => document.getElementById(id);
 
+let copyToastTimer = null;
+
+function hasValidCtvNote(it) {
+  return !!(it && it.ctv_note && !/^(KHÔNG|KHONG|NONE|N\/A)$/i.test(String(it.ctv_note).trim()));
+}
+
+function isErrorItem(it) {
+  return !!(it && (it.apply_ok === false || !it.status_code || it.status === 'Lỗi'));
+}
+
+function isMissingKctItem(it) {
+  if (!it || it.status_code === 'rejected') return false;
+  const iid = String(it.kct_iid || '').trim();
+  return !/^[34]\d{7}$/.test(iid);
+}
+
+function uniqueIds(arr) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of (arr || [])) {
+    const id = String(raw || '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+function showCopyToast(msg, isWarn = false) {
+  const toast = el('copyToast');
+  if (!toast) return;
+  toast.textContent = msg;
+  toast.className = isWarn ? 'copy-toast warn' : 'copy-toast';
+  toast.style.display = 'inline-block';
+  clearTimeout(copyToastTimer);
+  copyToastTimer = setTimeout(() => { toast.style.display = 'none'; }, 2800);
+}
+
+async function copyTextToClipboard(text) {
+  const val = String(text || '');
+  if (!val) return false;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(val);
+      return true;
+    }
+  } catch (_) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = val;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+function getIdsByGroup(groupKey) {
+  const items = (currentSession && Array.isArray(currentSession.items)) ? currentSession.items : [];
+  if (groupKey === 'filtered') return uniqueIds(items.filter(itemMatches).map((it) => it.id));
+  if (groupKey === 'all') return uniqueIds(items.map((it) => it.id));
+  if (groupKey === 'error') {
+    const errItems = items.filter(isErrorItem).map((it) => it.id);
+    const unfinished = (currentSession && Array.isArray(currentSession.unfinished_ids)) ? currentSession.unfinished_ids : [];
+    return uniqueIds(errItems.concat(unfinished));
+  }
+  if (groupKey === 'rejected') return uniqueIds(items.filter((it) => it.status_code === 'rejected').map((it) => it.id));
+  if (groupKey === 'editing') return uniqueIds(items.filter((it) => it.status_code === 'editing').map((it) => it.id));
+  if (groupKey === 'completed_editing') return uniqueIds(items.filter((it) => it.status_code === 'completed_editing').map((it) => it.id));
+  if (groupKey === 'not_rejected') return uniqueIds(items.filter((it) => it.status_code === 'editing' || it.status_code === 'completed_editing').map((it) => it.id));
+  if (groupKey === 'ctv') return uniqueIds(items.filter(hasValidCtvNote).map((it) => it.id));
+  if (groupKey === 'no_kct') return uniqueIds(items.filter(isMissingKctItem).map((it) => it.id));
+  return [];
+}
+
+const GROUP_LABELS = {
+  filtered: 'đang lọc',
+  error: 'lỗi / chưa xong',
+  rejected: 'bị loại',
+  editing: 'mới khởi tạo',
+  completed_editing: 'đã biên tập',
+  not_rejected: 'không bị loại',
+  ctv: 'có ghi chú CTV',
+  no_kct: 'thiếu KCT hợp lệ',
+  all: 'tất cả'
+};
+
+function updateCopyAndTabCounts() {
+  const counts = {
+    all: getIdsByGroup('all').length,
+    not_rejected: getIdsByGroup('not_rejected').length,
+    editing: getIdsByGroup('editing').length,
+    completed_editing: getIdsByGroup('completed_editing').length,
+    rejected: getIdsByGroup('rejected').length,
+    ctv: getIdsByGroup('ctv').length,
+    error: getIdsByGroup('error').length,
+    no_kct: getIdsByGroup('no_kct').length,
+    filtered: getIdsByGroup('filtered').length
+  };
+  const tabLabels = {
+    all: `Tất cả (${counts.all})`,
+    not_rejected: `Không bị loại (${counts.not_rejected})`,
+    editing: `Mới khởi tạo (${counts.editing})`,
+    completed_editing: `Đã biên tập (${counts.completed_editing})`,
+    rejected: `Bị loại (${counts.rejected})`,
+    ctv: `Có ghi chú CTV (${counts.ctv})`,
+    error: `Lỗi (${counts.error})`
+  };
+  document.querySelectorAll('#filterTabs .tab').forEach((btn) => {
+    const k = btn.dataset.filter;
+    if (tabLabels[k]) btn.textContent = tabLabels[k];
+  });
+  const copyBtn = el('copyFilteredIdsBtn');
+  if (copyBtn) {
+    copyBtn.textContent = `📋 Copy đang lọc (${counts.filtered})`;
+    copyBtn.disabled = counts.filtered === 0;
+  }
+  const sel = el('copyGroupSelect');
+  if (sel) {
+    const optLabels = {
+      error: `❌ Lỗi / chưa xong (${counts.error})`,
+      rejected: `🚫 Bị loại (${counts.rejected})`,
+      editing: `📝 Mới khởi tạo (${counts.editing})`,
+      completed_editing: `✅ Đã biên tập (${counts.completed_editing})`,
+      not_rejected: `📘 Không bị loại (${counts.not_rejected})`,
+      ctv: `✍️ Có ghi chú CTV (${counts.ctv})`,
+      no_kct: `⚠️ Thiếu KCT hợp lệ (${counts.no_kct})`,
+      all: `📦 Tất cả ID (${counts.all})`
+    };
+    Array.from(sel.options).forEach((opt) => {
+      if (optLabels[opt.value]) opt.textContent = optLabels[opt.value];
+    });
+  }
+}
+
+async function handleCopyGroup(groupKey) {
+  const ids = getIdsByGroup(groupKey);
+  const label = GROUP_LABELS[groupKey] || groupKey;
+  if (ids.length === 0) {
+    showCopyToast(`⚠️ Không có ID nào (${label})`, true);
+    return;
+  }
+  const ok = await copyTextToClipboard(ids.join('\n'));
+  if (ok) showCopyToast(`✅ Đã copy ${ids.length} ID (${label})`);
+  else showCopyToast('❌ Trình duyệt chặn copy tự động', true);
+}
+
 function renderSummary(sm) {
   sm = sm || {};
   el('sTotal').textContent = sm.processed || 0;
@@ -134,15 +307,16 @@ function renderSummary(sm) {
   el('sMkt').textContent = sm.moi_khoi_tao || 0;
   el('sDbt').textContent = sm.da_bien_tap || 0;
   el('sCtv').textContent = sm.co_ghi_chu_ctv || 0;
+  updateCopyAndTabCounts();
 }
 
 function itemMatches(it) {
-  if (currentFilter === 'not_rejected' && it.status_code === 'rejected') return false;
+  if (currentFilter === 'not_rejected' && it.status_code !== 'editing' && it.status_code !== 'completed_editing') return false;
   if (currentFilter === 'editing' && it.status_code !== 'editing') return false;
   if (currentFilter === 'completed_editing' && it.status_code !== 'completed_editing') return false;
   if (currentFilter === 'rejected' && it.status_code !== 'rejected') return false;
-  if (currentFilter === 'ctv' && (!it.ctv_note || it.ctv_note === 'KHÔNG')) return false;
-  if (currentFilter === 'error' && it.apply_ok !== false) return false;
+  if (currentFilter === 'ctv' && !hasValidCtvNote(it)) return false;
+  if (currentFilter === 'error' && !isErrorItem(it)) return false;
   if (currentSearch) {
     const hay = `${it.id} ${it.kct_iid} ${it.kct_name} ${it.ctv_note} ${it.reject_reason} ${it.summary_note}`.toLowerCase();
     if (!hay.includes(currentSearch.toLowerCase())) return false;
@@ -158,6 +332,7 @@ function statusBadge(it) {
 }
 
 function renderCards() {
+  updateCopyAndTabCounts();
   const wrap = el('cardsWrap');
   if (!currentSession || !Array.isArray(currentSession.items)) {
     wrap.innerHTML = '<div class="sum-card">Chưa có dữ liệu phiên phân loại.</div>';
@@ -188,9 +363,10 @@ function renderCards() {
       </div>
       <div>
         <div class="q-head">
-          <div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <strong>#${it.stt}</strong> &bull; <span class="mono" style="font-weight:800">${it.id}</span>
-            &nbsp;${statusBadge(it)}
+            <button class="btn-copy-one" title="Copy ID này">📋</button>
+            ${statusBadge(it)}
           </div>
           <div style="display:flex;gap:6px;align-items:center;">
             <select class="inp-status" style="padding:4px 8px;">
@@ -260,6 +436,12 @@ function renderCards() {
     const inpReject = card.querySelector('.inp-reject');
     const msgEl = card.querySelector('.msg-inline');
 
+    card.querySelector('.btn-copy-one').onclick = async () => {
+      const ok = await copyTextToClipboard(it.id);
+      if (ok) showCopyToast(`✅ Đã copy ID: ${it.id}`);
+      else showCopyToast('❌ Không thể copy ID', true);
+    };
+
     selPreset.addEventListener('change', () => {
       if (selPreset.value) inpCtv.value = selPreset.value;
     });
@@ -279,7 +461,7 @@ function renderCards() {
         for (const opt of list) {
           const row = document.createElement('div');
           row.className = 'kct-opt';
-          row.innerHTML = `<strong class="mono">${opt.iid}</strong> ${opt.is_deprecated ? '<span style="color:var(--err-fg)">[Đầu 4]</span>' : ''} — ${opt.name} <div style="font-size:10.5px;color:var(--muted)">${opt.chuong} / ${opt.bai}</div>`;
+          row.innerHTML = `<strong class="mono">${opt.iid}</strong> ${(opt.is_extended || String(opt.iid || '').startsWith('4')) ? '<span style="color:var(--primary);font-weight:700">[Bổ sung mới]</span>' : ''} — ${opt.name} <div style="font-size:10.5px;color:var(--muted)">${opt.chuong} / ${opt.bai}</div>`;
           row.onclick = () => {
             inpIid.value = opt.iid;
             inpKctName.value = opt.name;
@@ -540,6 +722,13 @@ el('moveDoneBtn').addEventListener('click', async () => {
 el('searchBox').addEventListener('input', () => {
   currentSearch = el('searchBox').value;
   renderCards();
+});
+el('copyFilteredIdsBtn').addEventListener('click', () => handleCopyGroup('filtered'));
+el('copyGroupSelect').addEventListener('change', async () => {
+  const grp = el('copyGroupSelect').value;
+  if (!grp) return;
+  el('copyGroupSelect').value = '';
+  await handleCopyGroup(grp);
 });
 document.querySelectorAll('#filterTabs .tab').forEach((btn) => {
   btn.addEventListener('click', () => {

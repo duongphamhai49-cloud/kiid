@@ -93,7 +93,8 @@ Nếu `TRANG_THAI` là `Mới khởi tạo` hoặc `Đã biên tập`, bắt bu�
    - Nếu lời giải dùng nhiều kiến thức/KCT khác nhau đều nằm trong phạm vi của kho câu hỏi, hãy chọn **KCT được học sau cùng nhất** (nằm ở bài/mục phía dưới nhất trong tiến độ SGK KNTT và bảng TSV mà vẫn thuộc phạm vi tên kho).
 4. **CHỈ GÁN DUY NHẤT MỘT KCT (`MỘT VÀ CHỈ MỘT`):**
    - Tool chỉ nhận **1 mã 8 chữ số** `topic_lv6_iid` duy nhất từ `references/kct-toan-{7|8|9}.tsv`. Tuyệt đối không ghi 2 mã, không ngăn cách dấu phẩy/gạch chéo.
-   - **Ưu tiên tuyệt đối mã đầu `3`:** nếu KCT khớp nhất có mã đầu `4` (nhóm tạm ngưng), hãy chọn ngay **1 mã đầu `3` tương ứng cùng chủ đề** để điền thẳng vào `KCT_IID` (và để `KCT_IID_BACKUP: NONE`), sao cho luôn chỉ có **một và chỉ một KCT** cuối cùng.
+   - **Mã đầu `4` KHÔNG phải mã tạm ngưng — đây là các mã KCT được bổ sung mới, chia nhỏ chi tiết và cụ thể hơn mã đầu `3`!**
+   - Khi chọn KCT (luôn **MỘT VÀ CHỈ MỘT** mã 8 chữ số trong TSV), sử dụng bình đẳng cả mã đầu `3` và mã đầu `4`; **ưu tiên chọn mã cụ thể, sát nội dung bài toán nhất** — đặc biệt nếu cùng chủ đề có mã đầu `4` mô tả đúng dạng bài cụ thể hơn mã tổng quát đầu `3` (ví dụ: bài toán thực tế hình học gắn với hệ phương trình chọn mã đầu `4` `46300922` thay vì mã tổng quát đầu `3` `34082189`), **bắt buộc chọn mã đầu `4` đó** và điền thẳng vào `KCT_IID` (để `KCT_IID_BACKUP: NONE`).
    - Không bao giờ tự bịa chữ số ngoài file TSV.
 
 ---
@@ -106,7 +107,7 @@ Trả về **DUY NHẤT** một khối mã ```` ```text ... ``` ```` (không th�
 TRANG_THAI: <Mới khởi tạo | Đã biên tập | Loại>
 DO_KHO: <M1 | M2 | M3 | M4 | KHÔNG RÕ>
 DANG_HIEN_TAI: <Trắc nghiệm lựa chọn | Điền đáp án | Điền từ có gợi ý | Đúng sai | Ghép nối | Tự luận | Khác>
-KCT_IID: <DUY NHẤT 1 mã 8 chữ số đầu 3 trong TSV hoặc NONE>
+KCT_IID: <DUY NHẤT 1 mã 8 chữ số (đầu 3 hoặc đầu 4) trong TSV hoặc NONE>
 KCT_IID_BACKUP: NONE
 KCT_TEN: <Noi_dung_KCT chính xác trong TSV khớp với KCT_IID hoặc NONE>
 CHUYEN_DANG: <Đúng sai | Ghép nối | Điền đáp án | Điền từ có gợi ý | Trắc nghiệm lựa chọn | KHÔNG>
